@@ -1,0 +1,61 @@
+{
+  "name": "skillbabel",
+  "version": "0.1.0",
+  "description": "Measure whether an Agent Skill (SKILL.md) activates when users write in other languages, and fix its description so it does.",
+  "type": "module",
+  "bin": {
+    "skillbabel": "dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "README.es.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "agent-skills",
+    "skill",
+    "SKILL.md",
+    "claude-code",
+    "i18n",
+    "multilingual",
+    "evaluation",
+    "cli"
+  ],
+  "author": "Oscar Reyes",
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^14.0.3",
+    "execa": "^9.6.1",
+    "picocolors": "^1.1.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^20.19.43",
+    "tsup": "^8.5.1",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

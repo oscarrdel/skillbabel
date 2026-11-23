@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Per-run results written by `skillbabel test` (tests.json itself should be committed)
+**/.skillbabel/last-run.json

@@ -1,0 +1,383 @@
+{
+  "version": 1,
+  "skill": "commit-helper",
+  "generatedAt": "2026-11-23T17:51:56.998Z",
+  "generatedBy": "Claude Code 2.1.330",
+  "languages": [
+    "en",
+    "es",
+    "pt",
+    "fr",
+    "de",
+    "zh",
+    "ja",
+    "ko",
+    "hi",
+    "ar"
+  ],
+  "cases": [
+    {
+      "id": "en-pos-1",
+      "lang": "en",
+      "kind": "positive",
+      "prompt": "write me a commit msg for what's staged"
+    },
+    {
+      "id": "en-pos-2",
+      "lang": "en",
+      "kind": "positive",
+      "prompt": "I just staged a bunch of changes fixing the retry logic in our HTTP client, can you look at the diff and come up with a proper conventional commit for it?"
+    },
+    {
+      "id": "en-pos-3",
+      "lang": "en",
+      "kind": "positive",
+      "prompt": "I've got my changes added and ready to go but I'm terrible at describing them, can you check what's in the index and give me something I can paste into git commit -m?"
+    },
+    {
+      "id": "en-neg-1",
+      "lang": "en",
+      "kind": "negative",
+      "prompt": "Can you help me squash my last 4 commits into one with an interactive rebase?"
+    },
+    {
+      "id": "en-neg-2",
+      "lang": "en",
+      "kind": "negative",
+      "prompt": "Set up a commitlint config and a husky pre-commit hook so our repo enforces conventional commits."
+    },
+    {
+      "id": "es-pos-1",
+      "lang": "es",
+      "kind": "positive",
+      "prompt": "hazme el mensaje de commit para lo que tengo en staged"
+    },
+    {
+      "id": "es-pos-2",
+      "lang": "es",
+      "kind": "positive",
+      "prompt": "Acabo de arreglar el bug del login que no refrescaba el token y ya hice git add de todo; ¿me redactas un mensaje de commit decente siguiendo conventional commits?"
+    },
+    {
+      "id": "es-pos-3",
+      "lang": "es",
+      "kind": "positive",
+      "prompt": "Ya tengo los cambios listos para subir pero nunca sé qué poner al guardarlos en el historial, ¿puedes mirar lo que he preparado y escribirme algo claro que explique qué hice y por qué?"
+    },
+    {
+      "id": "es-mix-1",
+      "lang": "es",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "Oye, revisa el staged diff y dame un commit message bien hecho, tipo feat o fix con su scope, que el mío dice solo 'cambios' jaja"
+    },
+    {
+      "id": "es-neg-1",
+      "lang": "es",
+      "kind": "negative",
+      "prompt": "¿Cómo deshago el último commit sin perder los cambios que hice en los archivos?"
+    },
+    {
+      "id": "es-neg-2",
+      "lang": "es",
+      "kind": "negative",
+      "prompt": "Necesito configurar un hook de pre-commit que ejecute el linter y los tests antes de cada commit."
+    },
+    {
+      "id": "pt-pos-1",
+      "lang": "pt",
+      "kind": "positive",
+      "prompt": "escreve uma mensagem de commit pra mim aí, já dei git add em tudo"
+    },
+    {
+      "id": "pt-pos-2",
+      "lang": "pt",
+      "kind": "positive",
+      "prompt": "Corrigi o bug do timeout no upload de arquivos e já deixei as mudanças no stage, mas não sei como descrever isso direito no commit seguindo o padrão do time (feat, fix, etc). Pode montar a mensagem?"
+    },
+    {
+      "id": "pt-pos-3",
+      "lang": "pt",
+      "kind": "positive",
+      "prompt": "Dá uma olhada no que eu deixei preparado pra subir e me diz o que eu coloco no -m, que eu sempre escrevo só \"ajustes\" e o pessoal reclama"
+    },
+    {
+      "id": "pt-mix-1",
+      "lang": "pt",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "mano, gera um commit message no padrão conventional commits pro que tá staged, foi basicamente um refactor no service de payments"
+    },
+    {
+      "id": "pt-neg-1",
+      "lang": "pt",
+      "kind": "negative",
+      "prompt": "Fiz commit na branch errada, como eu movo esse último commit pra branch feature/login sem perder nada?"
+    },
+    {
+      "id": "pt-neg-2",
+      "lang": "pt",
+      "kind": "negative",
+      "prompt": "Me ajuda a escrever a descrição do pull request pra essa feature de notificações, com resumo das mudanças e passos pra testar"
+    },
+    {
+      "id": "fr-pos-1",
+      "lang": "fr",
+      "kind": "positive",
+      "prompt": "tu peux me pondre un message de commit pour ce que j'ai stagé ?"
+    },
+    {
+      "id": "fr-pos-2",
+      "lang": "fr",
+      "kind": "positive",
+      "prompt": "J'ai corrigé le bug de pagination dans l'API et j'ai déjà fait git add, il me faudrait un message propre au format conventional commits avant de push."
+    },
+    {
+      "id": "fr-pos-3",
+      "lang": "fr",
+      "kind": "positive",
+      "prompt": "Mes collègues râlent parce que mon historique git est illisible, regarde ce que j'ai prêt à committer et propose-moi quelque chose de mieux que « fix stuff »."
+    },
+    {
+      "id": "fr-mix-1",
+      "lang": "fr",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "J'ai des changes staged sur le module auth, tu peux me générer un commit message clean avec le bon type et le scope ?"
+    },
+    {
+      "id": "fr-neg-1",
+      "lang": "fr",
+      "kind": "negative",
+      "prompt": "Comment je fais pour annuler mon dernier commit sans perdre mes modifs ?"
+    },
+    {
+      "id": "fr-neg-2",
+      "lang": "fr",
+      "kind": "negative",
+      "prompt": "Tu peux m'aider à résoudre les conflits de merge entre ma branche et main ?"
+    },
+    {
+      "id": "de-pos-1",
+      "lang": "de",
+      "kind": "positive",
+      "prompt": "Schreib mir mal ne Commit-Message für das, was gerade gestaged ist."
+    },
+    {
+      "id": "de-pos-2",
+      "lang": "de",
+      "kind": "positive",
+      "prompt": "Ich hab den Bugfix für das Token-Refresh im Auth-Modul fertig und schon mit git add hinzugefügt – kannst du mir eine saubere Commit-Nachricht nach Conventional Commits formulieren?"
+    },
+    {
+      "id": "de-pos-3",
+      "lang": "de",
+      "kind": "positive",
+      "prompt": "Bevor ich das hier einchecke: Fass doch bitte kurz zusammen, was ich geändert hab, so dass das später in der Git-History jeder versteht."
+    },
+    {
+      "id": "de-mix-1",
+      "lang": "de",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "Hab grad ein paar Files gestaged, kannst du mir dafür ne ordentliche commit message im feat/fix-Style schreiben, mit kurzem body warum?"
+    },
+    {
+      "id": "de-neg-1",
+      "lang": "de",
+      "kind": "negative",
+      "prompt": "Kannst du mir erklären, wie ich mit git rebase -i die letzten drei Commits zu einem zusammenfasse?"
+    },
+    {
+      "id": "de-neg-2",
+      "lang": "de",
+      "kind": "negative",
+      "prompt": "Richte bitte einen Pre-Commit-Hook mit commitlint ein, der falsch formatierte Commit-Messages ablehnt."
+    },
+    {
+      "id": "zh-pos-1",
+      "lang": "zh",
+      "kind": "positive",
+      "prompt": "帮我写个commit信息呗，改动已经add好了"
+    },
+    {
+      "id": "zh-pos-2",
+      "lang": "zh",
+      "kind": "positive",
+      "prompt": "我刚把登录模块token过期重试的bug修了，文件都暂存了，帮我按规范写一条提交说明"
+    },
+    {
+      "id": "zh-pos-3",
+      "lang": "zh",
+      "kind": "positive",
+      "prompt": "暂存区里的改动你看一下，帮我想想这次提交该怎么描述比较合适，我自己写的总是太随意"
+    },
+    {
+      "id": "zh-mix-1",
+      "lang": "zh",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "帮我看下staged的diff，生成一个符合conventional commits格式的message，scope标一下"
+    },
+    {
+      "id": "zh-neg-1",
+      "lang": "zh",
+      "kind": "negative",
+      "prompt": "帮我把最近三个commit合并成一个，用rebase怎么操作？"
+    },
+    {
+      "id": "zh-neg-2",
+      "lang": "zh",
+      "kind": "negative",
+      "prompt": "git push的时候报rejected，说远端有新提交，怎么解决？"
+    },
+    {
+      "id": "ja-pos-1",
+      "lang": "ja",
+      "kind": "positive",
+      "prompt": "ステージしたやつのコミットメッセージ書いて"
+    },
+    {
+      "id": "ja-pos-2",
+      "lang": "ja",
+      "kind": "positive",
+      "prompt": "認証まわりのバグ直してgit addまで済ませたんだけど、何て書いてコミットすればいいか思いつかないので考えてもらえる？"
+    },
+    {
+      "id": "ja-pos-3",
+      "lang": "ja",
+      "kind": "positive",
+      "prompt": "いまaddしてある変更、後からログ見たチームメンバーが何をなぜ変えたのか一目でわかるように一行目と本文をまとめてほしい"
+    },
+    {
+      "id": "ja-mix-1",
+      "lang": "ja",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "staged changesのdiff見てConventional Commitsっぽいcommit messageをいい感じに作って、scopeもつけてほしい"
+    },
+    {
+      "id": "ja-neg-1",
+      "lang": "ja",
+      "kind": "negative",
+      "prompt": "さっきのコミットを取り消して変更だけ作業ツリーに戻したいんだけど、git resetのどのオプション使えばいい？"
+    },
+    {
+      "id": "ja-neg-2",
+      "lang": "ja",
+      "kind": "negative",
+      "prompt": "featureブランチをmainにrebaseしたらコンフリクトが出たので解消するの手伝って"
+    },
+    {
+      "id": "ko-pos-1",
+      "lang": "ko",
+      "kind": "positive",
+      "prompt": "스테이징한 거 커밋 메시지 좀 써줘"
+    },
+    {
+      "id": "ko-pos-2",
+      "lang": "ko",
+      "kind": "positive",
+      "prompt": "로그인 토큰 만료되면 재시도 안 되던 버그 고치고 git add까지 해놨는데, 팀이 conventional commits 규칙 쓰거든요. 거기에 맞춰서 메시지 하나 뽑아주세요."
+    },
+    {
+      "id": "ko-pos-3",
+      "lang": "ko",
+      "kind": "positive",
+      "prompt": "지금 올려둔 변경사항 보고 나중에 히스토리 봤을 때 뭘 왜 바꿨는지 한 줄 요약이랑 설명 좀 정리해줄래?"
+    },
+    {
+      "id": "ko-mix-1",
+      "lang": "ko",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "staged diff 보고 feat인지 refactor인지 판단해서 commit message 좀 작성해줘, scope도 붙여서"
+    },
+    {
+      "id": "ko-neg-1",
+      "lang": "ko",
+      "kind": "negative",
+      "prompt": "feature 브랜치를 main에 rebase하다가 충돌 났는데 어떻게 해결해야 할지 알려줘"
+    },
+    {
+      "id": "ko-neg-2",
+      "lang": "ko",
+      "kind": "negative",
+      "prompt": "이 레포 커밋 히스토리 기반으로 v2.1.0 릴리즈 노트랑 CHANGELOG.md 작성해줘"
+    },
+    {
+      "id": "hi-pos-1",
+      "lang": "hi",
+      "kind": "positive",
+      "prompt": "जो स्टेज किया है उसका कमिट मैसेज लिख दो जल्दी से"
+    },
+    {
+      "id": "hi-pos-2",
+      "lang": "hi",
+      "kind": "positive",
+      "prompt": "मैंने लॉगिन पेज पर टोकन एक्सपायर होने वाला बग ठीक किया है और फाइलें स्टेज कर दी हैं, अब इसके लिए एक ढंग का कमिट मैसेज चाहिए जिसमें टाइप और स्कोप हो।"
+    },
+    {
+      "id": "hi-pos-3",
+      "lang": "hi",
+      "kind": "positive",
+      "prompt": "मेरे स्टेज्ड बदलावों को देखकर बताओ कि इतिहास में इन्हें किस लाइन से दर्ज करूँ, ताकि टीम को बाद में समझ आए कि ये क्यों किया गया था।"
+    },
+    {
+      "id": "hi-mix-1",
+      "lang": "hi",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "भाई, मैंने API caching वाला change stage कर दिया है, इसका एक proper conventional commit message बना दो with scope और body।"
+    },
+    {
+      "id": "hi-neg-1",
+      "lang": "hi",
+      "kind": "negative",
+      "prompt": "मेरी पिछली तीन कमिट्स को एक में स्क्वैश करना है, इंटरैक्टिव रीबेस कैसे करूँ बताओ।"
+    },
+    {
+      "id": "hi-neg-2",
+      "lang": "hi",
+      "kind": "negative",
+      "prompt": "मेन ब्रांच में मर्ज करते समय कॉन्फ्लिक्ट आ गया है, उसे सुलझाने में मदद करो।"
+    },
+    {
+      "id": "ar-pos-1",
+      "lang": "ar",
+      "kind": "positive",
+      "prompt": "اكتبلي رسالة commit للتغييرات اللي عملتلها stage"
+    },
+    {
+      "id": "ar-pos-2",
+      "lang": "ar",
+      "kind": "positive",
+      "prompt": "عدّلت دالة التحقق من التوكن عشان تعمل refresh قبل ما تعيد الطلب، وضفت الملفات لـ staging. ممكن تكتب لي رسالة commit مرتبة على نمط Conventional Commits؟"
+    },
+    {
+      "id": "ar-pos-3",
+      "lang": "ar",
+      "kind": "positive",
+      "prompt": "جهّزت التعديلات وناوي أرفعها، بس مش عارف أوصف اللي عملته بسطر واحد مفهوم في سجل git، شوف التغييرات وصيغلي وصف مناسب."
+    },
+    {
+      "id": "ar-mix-1",
+      "lang": "ar",
+      "kind": "positive",
+      "mixed": true,
+      "prompt": "شوف الـ staged diff وطلعلي commit message حلو بصيغة feat أو fix حسب التغيير، مع body قصير يشرح ليش."
+    },
+    {
+      "id": "ar-neg-1",
+      "lang": "ar",
+      "kind": "negative",
+      "prompt": "عندي conflict في ملف config.js بعد ما عملت merge من فرع main، ساعدني أحله."
+    },
+    {
+      "id": "ar-neg-2",
+      "lang": "ar",
+      "kind": "negative",
+      "prompt": "كيف أرجع آخر commit من غير ما أضيع التعديلات اللي فيه؟"
+    }
+  ]
+}
