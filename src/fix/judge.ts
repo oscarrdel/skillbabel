@@ -1,6 +1,8 @@
 import { BASELINE_LANG } from "../langs.js";
 import { percent } from "../report/report.js";
-import type { LanguageScore, Summary } from "../score.js";
+import { type LanguageScore, overallFalseActivation, type Summary } from "../score.js";
+
+export { overallFalseActivation };
 
 export interface Verdict {
   accepted: boolean;
@@ -10,17 +12,6 @@ export interface Verdict {
 
 export function englishRate(summary: Summary): number | null {
   return summary.languages.find((l) => l.lang === BASELINE_LANG)?.activationRate ?? null;
-}
-
-/** Share of all negative runs, across languages, that wrongly activated the skill. */
-export function overallFalseActivation(summary: Summary): number | null {
-  let activated = 0;
-  let total = 0;
-  for (const language of summary.languages) {
-    activated += language.negatives.activated;
-    total += language.negatives.total;
-  }
-  return total === 0 ? null : activated / total;
 }
 
 /** Non-English languages where at least one positive run missed. */

@@ -66,11 +66,12 @@ Runs every prompt against the agent and detects whether the skill activated. It 
 
 | Option | Description |
 |---|---|
+| `--agent <agent>` | `claude` (default), `codex`, `gemini`, or `all` to compare every installed agent side by side. See [Agents](#agents) |
 | `--langs <codes>` | Only test these languages |
 | `--trials <n>` | Run each prompt n times (default 1). Activation is not deterministic, so more trials give steadier numbers |
 | `--concurrency <n>` | Sessions in parallel (default 4) |
 | `--timeout <seconds>` | Time limit per run (default 90) |
-| `--model <model>` | Model the agent uses (default: the agent's default) |
+| `--model <model>` | Model the agent uses (default: the agent's default). With several agents, pick one per agent: `--model claude=haiku,codex=gpt-5-mini` |
 | `-y, --yes` | Skip the confirmation |
 | `--json` | Print the full report as JSON on stdout |
 | `--markdown <file>` | Also write a Markdown report |
@@ -78,7 +79,7 @@ Runs every prompt against the agent and detects whether the skill activated. It 
 | `--min-activation <percent>` | Exit with code 1 if any language activates on fewer than this percent of its positive prompts |
 | `-v, --verbose` | List every prompt that went the wrong way |
 
-The full result of the last run is also saved to `.skillbabel/last-run.json`. skillbabel adds a `.skillbabel/.gitignore` so that file (and the `fix` proposal) stays out of git.
+The full result of the last run is also saved to `.skillbabel/last-run.json` (`last-run-all.json` for `--agent all`). skillbabel adds a `.skillbabel/.gitignore` so those files (and the `fix` proposal) stay out of git.
 
 Exit codes: `0` success, `1` below `--min-score` or `--min-activation`, `2` usage or setup error.
 
@@ -212,6 +213,42 @@ claude -p --output-format stream-json --verbose --no-session-persistence
 - Admin-managed (enterprise policy) settings still apply.
 - Blocking command execution changes behavior a little. For example, a model may try to run `git diff` first, fail, and answer without ever consulting the skill. Smaller models do this more often. Use `--trials` to average it out.
 - Claude Code looks for `CLAUDE.md` files in parent folders of the working directory. The sandbox lives in your system temp folder, so a `CLAUDE.md` above it would be loaded.
+
+## Agents
+
+| Agent | `--agent` | Status | Skill folder in the sandbox | Activation signal |
+|---|---|---|---|---|
+| Claude Code | `claude` | Stable | `.claude/skills/` | `Skill` tool call, or a read of `SKILL.md` |
+| Codex CLI | `codex` | Experimental | `.agents/skills/` | A command that reads `SKILL.md`, or a reply that names the skill |
+| Gemini CLI | `gemini` | Experimental | `.gemini/skills/` | `activate_skill` tool call, or a read of `SKILL.md` |
+
+`--agent all` runs the same prompts against every installed agent, skips the ones that are missing or not signed in, and prints one column per agent:
+
+```
+  Language            Claude Code   Codex CLI*
+  en English                 100%        100%
+  es Spanish                 100%        100%
+  ────────────────────────────────────────────
+  Babel Score                 100         100
+  False activations            0%          0%
+  Errors                     0/11        0/11
+```
+
+`fix` works with one agent at a time.
+
+### Codex CLI (experimental)
+
+- Runs `codex exec --json --ephemeral --skip-git-repo-check --ignore-user-config --sandbox read-only`, with the prompt on stdin. Sign in first with `codex login` (or set `CODEX_API_KEY`).
+- **Isolation.** Codex also loads skills from `~/.agents/skills`, admin folders and plugins. Before the first run, skillbabel reads the skill list Codex would show the model (`codex debug prompt-input`, which makes no model call) and disables every user, admin and plugin skill by its exact `SKILL.md` path. Codex's bundled system skills stay, like Claude Code's built-ins. Disabling by path keeps your sandboxed skill even when you also have a global copy with the same name.
+- **Detection.** Codex lists skills with their `SKILL.md` path and the model opens the file with a shell command, so a command that reads `<skill>/SKILL.md` counts as activation. Codex's instructions also tell the model to announce a skill the first time it uses it, so a reply that names the skill counts too. On Windows, Codex's read-only sandbox blocks every command, so the announcement is the only visible signal there. That part is a heuristic, which is why Codex is marked experimental.
+- Each Codex session sends about 70,000 input tokens (most of them cached), so runs are slower and heavier than Claude Code's. On a ChatGPT plan they count against your Codex usage limits; when you hit the limit, skillbabel stops that agent.
+
+### Gemini CLI (experimental)
+
+- Runs `gemini --output-format stream-json --approval-mode plan --skip-trust --extensions none`, with the prompt on stdin. Plan mode is Gemini CLI's read-only mode; `--skip-trust` is needed because Gemini CLI only loads workspace skills in trusted folders.
+- **Isolation.** Your own skills in `~/.gemini/skills` and `~/.agents/skills` are disabled by name through the sandbox's `.gemini/settings.json` (`skills.disabled`). Extensions are turned off.
+- **Detection.** A call to the `activate_skill` tool with the skill's name (field names taken from Gemini CLI's source), or a `read_file` of its `SKILL.md`.
+- Needs `GEMINI_API_KEY` (or a cached Google sign-in). This runner was built from Gemini CLI's help, source code and documentation, and tested against a fake that speaks its event format, but not yet against real runs. Note that Google replaced Gemini CLI with Antigravity CLI for free and Google One users in June 2026.
 
 ## FAQ
 

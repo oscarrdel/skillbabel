@@ -1,9 +1,19 @@
-import { createInterface } from "node:readline";
 import { execa } from "execa";
 import { createSandbox } from "../sandbox.js";
 import { UserError } from "../util/errors.js";
 import { findExecutable } from "../util/which.js";
+import {
+  isSkillFileOf,
+  MAX_TOOL_CALLS_WITHOUT_SKILL,
+  parseJsonLine,
+  runStreaming,
+  StreamDetector,
+  tail,
+  toRunResult,
+} from "./stream.js";
 import type { AgentRunner, RunnerInfo, RunRequest, RunResult } from "./types.js";
+
+export { MAX_TOOL_CALLS_WITHOUT_SKILL };
 
 /** Where Claude Code looks for project skills, relative to the working directory. */
 export const CLAUDE_SKILLS_DIR = ".claude/skills";
@@ -37,12 +47,6 @@ export const CLAUDE_BLOCKED_TOOLS = [
   "SendMessage",
   "DesignSync",
 ];
-
-/**
- * Stop a run after this many tool calls without the skill. Claude Code invokes skills before
- * other work, so a run that has already used several tools is not going to activate it.
- */
-export const MAX_TOOL_CALLS_WITHOUT_SKILL = 4;
 
 export interface ClaudeRunnerOptions {
   /** Executable to spawn. Defaults to `claude` on PATH. */
@@ -83,12 +87,6 @@ function normalizeSkillName(value: unknown): string | undefined {
   return name || undefined;
 }
 
-function isSkillFileOf(filePath: unknown, skillName: string): boolean {
-  if (typeof filePath !== "string") return false;
-  const normalized = filePath.replaceAll("\\", "/").toLowerCase();
-  return normalized.endsWith(`/${skillName.toLowerCase()}/skill.md`);
-}
-
 interface ResultEvent {
   isError: boolean;
   subtype?: string;
@@ -102,38 +100,23 @@ interface ResultEvent {
  * Activation is either a `Skill` tool call naming the skill, or a `Read` of its SKILL.md.
  * Event shapes were taken from real runs of Claude Code 2.1 (see test/fixtures).
  */
-export class ClaudeStreamDetector {
-  activated = false;
-  evidence?: string;
-  readonly otherSkills: string[] = [];
+export class ClaudeStreamDetector extends StreamDetector {
   /** Skills Claude Code loaded for the session, from the `system/init` event. */
   availableSkills?: string[];
   /** True when the init event shows the skill was not loaded at all. */
   skillMissing = false;
-  toolCallsWithoutSkill = 0;
   result?: ResultEvent;
 
-  constructor(
-    private readonly skillName: string,
-    private readonly maxToolCalls = MAX_TOOL_CALLS_WITHOUT_SKILL,
-  ) {}
-
-  /** Feeds one stdout line. Returns true once the outcome is known and the agent can be stopped. */
   push(line: string): boolean {
-    let event: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(line);
-      if (parsed === null || typeof parsed !== "object") return false;
-      event = parsed as Record<string, unknown>;
-    } catch {
-      return false;
-    }
+    const event = parseJsonLine(line);
+    if (!event) return false;
 
     if (event.type === "system" && event.subtype === "init") {
       if (Array.isArray(event.skills)) {
         this.availableSkills = event.skills.filter((s): s is string => typeof s === "string");
         if (!this.availableSkills.includes(this.skillName)) {
           this.skillMissing = true;
+          this.fatalError = `Claude Code did not load the skill "${this.skillName}" (it is missing from the session's skill list). Check its SKILL.md frontmatter.`;
           return true;
         }
       }
@@ -148,22 +131,14 @@ export class ClaudeStreamDetector {
         const input = (block.input ?? {}) as Record<string, unknown>;
         if (block.name === "Skill") {
           const invoked = normalizeSkillName(input.skill ?? input.command ?? input.name);
-          if (invoked === this.skillName) {
-            this.activated = true;
-            this.evidence = "Skill tool";
-          } else if (invoked) {
-            this.otherSkills.push(invoked);
-          }
-          // Either our skill or another one took over: the outcome is decided.
+          if (invoked === this.skillName) return this.activate("Skill tool");
+          if (invoked) return this.otherSkill(invoked);
           return true;
         }
         if (block.name === "Read" && isSkillFileOf(input.file_path, this.skillName)) {
-          this.activated = true;
-          this.evidence = "Read SKILL.md";
-          return true;
+          return this.activate("Read SKILL.md");
         }
-        this.toolCallsWithoutSkill += 1;
-        if (this.toolCallsWithoutSkill >= this.maxToolCalls) return true;
+        if (this.toolCall()) return true;
       }
       return false;
     }
@@ -176,20 +151,17 @@ export class ClaudeStreamDetector {
         ...(typeof event.total_cost_usd === "number" ? { costUsd: event.total_cost_usd } : {}),
         ...(isError && typeof event.result === "string" ? { message: event.result } : {}),
       };
+      if (this.result.costUsd !== undefined) this.costUsd = this.result.costUsd;
+      if (isError) {
+        this.agentError = `agent error (${this.result.subtype ?? "unknown"}): ${tail(this.result.message ?? "")}`;
+      } else {
+        this.finished = true;
+      }
       return true;
     }
 
     return false;
   }
-}
-
-function tail(text: string, max = 300): string {
-  const trimmed = text.trim();
-  return trimmed.length > max ? `…${trimmed.slice(-max)}` : trimmed;
-}
-
-function isNotFound(error: unknown): boolean {
-  return (error as { code?: string } | undefined)?.code === "ENOENT";
 }
 
 export class ClaudeRunner implements AgentRunner {
@@ -229,87 +201,23 @@ export class ClaudeRunner implements AgentRunner {
     const sandbox = await createSandbox(request.skill, CLAUDE_SKILLS_DIR);
     try {
       const detector = new ClaudeStreamDetector(request.skill.name);
-      const subprocess = execa(
-        this.command,
-        [...this.commandArgs, ...buildClaudeTestArgs(request.model)],
+      const outcome = await runStreaming(
         {
+          command: this.command,
+          args: [...this.commandArgs, ...buildClaudeTestArgs(request.model)],
           cwd: sandbox.root,
           input: request.prompt,
-          reject: false,
-          timeout: request.timeoutMs,
-          forceKillAfterDelay: 3_000,
-          windowsHide: true,
-          ...(request.signal ? { cancelSignal: request.signal } : {}),
+          timeoutMs: request.timeoutMs,
+          ...(request.signal ? { signal: request.signal } : {}),
         },
+        (line) => detector.push(line),
       );
-
-      let stoppedEarly = false;
-      if (subprocess.stdout) {
-        const lines = createInterface({
-          input: subprocess.stdout,
-          crlfDelay: Number.POSITIVE_INFINITY,
-        });
-        lines.on("line", (line) => {
-          if (stoppedEarly) return;
-          if (detector.push(line)) {
-            stoppedEarly = true;
-            subprocess.kill();
-          }
-        });
-      }
-      const outcome = await subprocess;
-      const durationMs = Date.now() - started;
-      const base = {
-        otherSkills: detector.otherSkills,
-        durationMs,
-        ...(detector.result?.costUsd !== undefined ? { costUsd: detector.result.costUsd } : {}),
-      };
-
-      if (detector.activated) {
-        return {
-          ...base,
-          activated: true,
-          ...(detector.evidence ? { evidence: detector.evidence } : {}),
-        };
-      }
-      if (detector.skillMissing) {
-        return {
-          ...base,
-          activated: false,
-          fatal: true,
-          error: `Claude Code did not load the skill "${request.skill.name}" (it is missing from the session's skill list). Check its SKILL.md frontmatter.`,
-        };
-      }
-      if (isNotFound(outcome) || isNotFound(outcome.cause)) {
-        return { ...base, activated: false, fatal: true, error: "`claude` was not found on PATH." };
-      }
-      if (outcome.isCanceled) {
-        return { ...base, activated: false, error: "canceled" };
-      }
-      if (outcome.timedOut) {
-        return {
-          ...base,
-          activated: false,
-          timedOut: true,
-          error: `timed out after ${Math.round(request.timeoutMs / 1000)}s`,
-        };
-      }
-      if (detector.result) {
-        if (detector.result.isError) {
-          return {
-            ...base,
-            activated: false,
-            error: `agent error (${detector.result.subtype ?? "unknown"}): ${tail(detector.result.message ?? outcome.stderr)}`,
-          };
-        }
-        return { ...base, activated: false };
-      }
-      if (stoppedEarly) return { ...base, activated: false };
-      return {
-        ...base,
-        activated: false,
-        error: `claude exited with code ${outcome.exitCode ?? "?"} before finishing: ${tail(outcome.stderr || outcome.stdout || outcome.message || "")}`,
-      };
+      return toRunResult(detector, outcome, {
+        agent: "claude",
+        command: "claude",
+        timeoutMs: request.timeoutMs,
+        durationMs: Date.now() - started,
+      });
     } finally {
       await sandbox.dispose();
     }

@@ -1,7 +1,7 @@
 import pc from "picocolors";
 import { parseLangList } from "../langs.js";
 import { type Report, toReportCases } from "../report/report.js";
-import { createRunner } from "../runners/index.js";
+import { ALL_AGENTS, createRunner } from "../runners/index.js";
 import type { AgentRunner, RunnerInfo } from "../runners/types.js";
 import { summarize } from "../score.js";
 import { loadSkill, type Skill } from "../skill.js";
@@ -22,10 +22,14 @@ export interface RunOptions {
   model?: string;
 }
 
-export interface RunContext {
+/** The skill and the prompts to run, independent of the agent. */
+export interface Suite {
   skill: Skill;
   cases: TestCase[];
   langOrder: string[];
+}
+
+export interface RunContext extends Suite {
   runner: AgentRunner;
   info: RunnerInfo;
 }
@@ -36,6 +40,28 @@ export async function loadRunContext(
   options: RunOptions,
   runner?: AgentRunner,
 ): Promise<RunContext> {
+  if (options.agent === ALL_AGENTS && !runner) {
+    throw new UserError("This command works with one agent at a time; pick one with --agent.");
+  }
+  const suite = await loadSuite(dir, options);
+  return { ...suite, ...(await prepareRunner(runner ?? createRunner(options.agent))) };
+}
+
+/** Checks the agent is installed and warns when its support is experimental. */
+export async function prepareRunner(
+  runner: AgentRunner,
+): Promise<Pick<RunContext, "runner" | "info">> {
+  const info = await runner.check();
+  if (runner.experimental) {
+    log.warn(
+      `${runner.displayName} support is experimental: activation detection may miss some cases.`,
+    );
+  }
+  return { runner, info };
+}
+
+/** Loads the skill and its tests and applies --langs. */
+export async function loadSuite(dir: string, options: Pick<RunOptions, "langs">): Promise<Suite> {
   const skill = await loadSkill(dir);
   for (const warning of skill.warnings) log.warn(warning);
 
@@ -59,15 +85,7 @@ export async function loadRunContext(
     cases = cases.filter((testCase) => wanted.includes(testCase.lang));
     langOrder = wanted;
   }
-
-  const agent = runner ?? createRunner(options.agent);
-  const info = await agent.check();
-  if (agent.experimental) {
-    log.warn(
-      `${agent.displayName} support is experimental: activation detection may miss some cases.`,
-    );
-  }
-  return { skill, cases, langOrder, runner: agent, info };
+  return { skill, cases, langOrder };
 }
 
 export interface RunVariant {
@@ -75,6 +93,20 @@ export interface RunVariant {
   description: string;
   /** Full SKILL.md to install instead of the file on disk. */
   skillMd?: string;
+}
+
+/**
+ * Resolves `--model` for one agent. A plain value applies to every agent; `agent=model` pairs
+ * (comma-separated) pick a model per agent, e.g. `claude=haiku,codex=gpt-5-mini`.
+ */
+export function modelFor(model: string | undefined, agentId: string): string | undefined {
+  if (!model) return undefined;
+  if (!model.includes("=")) return model;
+  for (const pair of model.split(",")) {
+    const [agent, value] = pair.split("=").map((part) => part.trim());
+    if (agent === agentId && value) return value;
+  }
+  return undefined;
 }
 
 /** Runs every case against the agent and builds the report. */
@@ -85,6 +117,7 @@ export async function runReport(
   label = "Running",
 ): Promise<Report> {
   const { skill, runner, info, cases, langOrder } = context;
+  const model = modelFor(options.model, runner.id);
   const total = countRuns(cases, options.trials);
   const startedAt = new Date();
   const progress = createProgress();
@@ -104,7 +137,7 @@ export async function runReport(
       trials: options.trials,
       concurrency: options.concurrency,
       timeoutMs: options.timeout * 1000,
-      ...(options.model ? { model: options.model } : {}),
+      ...(model ? { model } : {}),
       onProgress: ({ done, result }) => {
         if (result.error) errors += 1;
         else if (result.activated) activated += 1;
@@ -126,7 +159,7 @@ export async function runReport(
       id: runner.id,
       name: runner.displayName,
       version: info.version,
-      model: options.model ?? null,
+      model: model ?? null,
       experimental: runner.experimental ?? false,
     },
     startedAt: startedAt.toISOString(),

@@ -9,14 +9,20 @@ export type MockBehavior = (
  * by default the skill never activates.
  */
 export class MockRunner implements AgentRunner {
-  readonly id = "mock";
-  readonly displayName = "Mock agent";
+  readonly id: string;
+  readonly displayName: string;
+  readonly experimental: boolean;
   readonly calls: RunRequest[] = [];
 
   constructor(
     private readonly behavior: MockBehavior = () => ({}),
     private readonly version = "0.0.0",
-  ) {}
+    identity: { id?: string; displayName?: string; experimental?: boolean } = {},
+  ) {
+    this.id = identity.id ?? "mock";
+    this.displayName = identity.displayName ?? "Mock agent";
+    this.experimental = identity.experimental ?? false;
+  }
 
   async check(): Promise<RunnerInfo> {
     return { version: this.version };

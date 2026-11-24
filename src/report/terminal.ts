@@ -3,17 +3,17 @@ import { languageName } from "../langs.js";
 import { babelReasonText, type LanguageScore, type Tally } from "../score.js";
 import { failures, formatDuration, formatOtherSkills, percent, type Report } from "./report.js";
 
-type Colors = ReturnType<typeof pc.createColors>;
+export type Colors = ReturnType<typeof pc.createColors>;
 
 const BAR_WIDTH = 10;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching ANSI escape codes on purpose
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 
-function visibleLength(text: string): number {
+export function visibleLength(text: string): number {
   return text.replace(ANSI_PATTERN, "").length;
 }
 
-function pad(text: string, width: number, align: "left" | "right" = "left"): string {
+export function pad(text: string, width: number, align: "left" | "right" = "left"): string {
   const gap = " ".repeat(Math.max(0, width - visibleLength(text)));
   return align === "left" ? text + gap : gap + text;
 }
@@ -25,7 +25,7 @@ function bar(rate: number | null): string {
 }
 
 /** Colors a "higher is better" value: green ≥ 80, yellow ≥ 50, red below. */
-function byScore(c: Colors, value: number | null, text: string): string {
+export function byScore(c: Colors, value: number | null, text: string): string {
   if (value === null) return c.dim(text);
   if (value >= 80) return c.green(text);
   if (value >= 50) return c.yellow(text);

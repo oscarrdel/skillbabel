@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { FIX_PROPOSAL_FILE, LAST_RUN_FILE, stateDir } from "../testsFile.js";
+import { FIX_PROPOSAL_FILE, LAST_RUN_ALL_FILE, LAST_RUN_FILE, stateDir } from "../testsFile.js";
 
 /** Files in `.skillbabel/` that are per-run output and should stay out of git. */
-const IGNORED = [LAST_RUN_FILE, FIX_PROPOSAL_FILE];
+const IGNORED = [LAST_RUN_FILE, LAST_RUN_ALL_FILE, FIX_PROPOSAL_FILE];
 
 /** Keeps per-run output out of git while tests.json stays versioned. */
 export async function ensureStateGitignore(skillDir: string): Promise<void> {

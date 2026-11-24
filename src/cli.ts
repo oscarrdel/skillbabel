@@ -6,7 +6,7 @@ import { fixCommand, MAX_FIX_ATTEMPTS } from "./commands/fix.js";
 import { initCommand } from "./commands/init.js";
 import { testCommand } from "./commands/test.js";
 import { DEFAULT_LANGS } from "./langs.js";
-import { RUNNERS } from "./runners/index.js";
+import { ALL_AGENTS, RUNNERS } from "./runners/index.js";
 import { cleanupSandboxesSync } from "./sandbox.js";
 import { intOption, log } from "./util/cli.js";
 import { UserError } from "./util/errors.js";
@@ -33,11 +33,15 @@ program
   });
 
 /** Options shared by the commands that run prompts against an agent. */
-function withRunOptions(command: Command): Command {
+function withRunOptions(command: Command, { allowAll = false } = {}): Command {
+  const agents = Object.keys(RUNNERS);
   return command
     .addOption(
-      new Option("--agent <agent>", "agent to test")
-        .choices(Object.keys(RUNNERS))
+      new Option(
+        "--agent <agent>",
+        allowAll ? "agent to test, or all to compare every installed agent" : "agent to test",
+      )
+        .choices(allowAll ? [...agents, ALL_AGENTS] : agents)
         .default("claude"),
     )
     .option("--langs <codes>", "only test these languages (comma-separated)")
@@ -53,6 +57,7 @@ withRunOptions(
     .command("test")
     .description("run the prompts against an agent and report activation per language")
     .argument("<skill-dir>", "directory that contains SKILL.md and .skillbabel/tests.json"),
+  { allowAll: true },
 )
   .option("--json", "print the full report as JSON")
   .option("--markdown <file>", "also write a Markdown report to <file>")

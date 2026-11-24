@@ -76,7 +76,7 @@ export async function runSuite(options: SuiteOptions): Promise<CaseResult[]> {
   if (fatal) {
     throw new UserError(
       `Stopped: ${fatal}`,
-      'Check that the agent works on its own (for example `claude -p "hi"`) and that you are signed in.',
+      "Check that the agent works on its own and that you are signed in.",
     );
   }
   return results;

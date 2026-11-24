@@ -7,6 +7,7 @@ export const STATE_DIR = ".skillbabel";
 export const TESTS_FILE = "tests.json";
 export const LAST_RUN_FILE = "last-run.json";
 export const FIX_PROPOSAL_FILE = "fix-proposal.json";
+export const LAST_RUN_ALL_FILE = "last-run-all.json";
 
 const testCaseSchema = z.object({
   id: z.string().min(1),

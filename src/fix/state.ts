@@ -1,5 +1,5 @@
 import { readFile, rm } from "node:fs/promises";
-import type { RunContext, RunOptions } from "../commands/run.js";
+import { modelFor, type RunContext, type RunOptions } from "../commands/run.js";
 import type { Report } from "../report/report.js";
 import type { Summary } from "../score.js";
 import { fixProposalPath, lastRunPath, writeJson } from "../testsFile.js";
@@ -37,7 +37,7 @@ async function readJson(file: string): Promise<unknown> {
 export function proposalContext(context: RunContext, options: RunOptions): ProposalContext {
   return {
     agent: context.runner.id,
-    model: options.model ?? null,
+    model: modelFor(options.model, context.runner.id) ?? null,
     langs: context.langOrder,
     trials: options.trials,
   };
@@ -92,7 +92,9 @@ export async function readReusableLastRun(
   if (!report?.summary || !Array.isArray(report.cases)) return undefined;
   if (report.skill?.description !== context.skill.description) return undefined;
   if (report.agent?.id !== context.runner.id) return undefined;
-  if ((report.agent.model ?? null) !== (options.model ?? null)) return undefined;
+  if ((report.agent.model ?? null) !== (modelFor(options.model, context.runner.id) ?? null)) {
+    return undefined;
+  }
   if (report.trials !== options.trials) return undefined;
   const key = (c: { id: string; prompt: string }) => `${c.id}\u0000${c.prompt}`;
   const ran = new Set(report.cases.map(key));

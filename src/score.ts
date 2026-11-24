@@ -130,6 +130,17 @@ export function babelReasonText(reason: BabelScoreReason): string {
   }
 }
 
+/** Share of all negative runs, across languages, that wrongly activated the skill. */
+export function overallFalseActivation(summary: Summary): number | null {
+  let activated = 0;
+  let total = 0;
+  for (const language of summary.languages) {
+    activated += language.negatives.activated;
+    total += language.negatives.total;
+  }
+  return total === 0 ? null : activated / total;
+}
+
 export function summarize(results: readonly CaseResult[], langOrder: readonly string[]): Summary {
   const languages = langOrder.map((lang) => scoreLanguage(lang, results));
   let runs = 0;

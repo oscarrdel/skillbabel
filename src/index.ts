@@ -14,8 +14,22 @@ export {
   ClaudeStreamDetector,
 } from "./runners/claude.js";
 export { claudeJsonGenerator, type JsonGenerator } from "./runners/claudeJson.js";
-export { createRunner, RUNNERS } from "./runners/index.js";
+export {
+  buildCodexArgs,
+  CodexRunner,
+  CodexStreamDetector,
+  parseCodexSkillList,
+  skillsToDisable,
+} from "./runners/codex.js";
+export {
+  buildGeminiArgs,
+  findUserGeminiSkills,
+  GeminiRunner,
+  GeminiStreamDetector,
+} from "./runners/gemini.js";
+export { ALL_AGENTS, createRunner, RUNNERS } from "./runners/index.js";
 export { activateWhen, type MockBehavior, MockRunner } from "./runners/mock.js";
+export { runStreaming, StreamDetector, toRunResult } from "./runners/stream.js";
 export type {
   AgentRunner,
   RunnerInfo,
