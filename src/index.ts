@@ -1,4 +1,5 @@
 // Programmatic API. The CLI (src/cli.ts) is built on top of these.
+export { badgeColor, badgeMarkdown, badgeUrl } from "./badge.js";
 export { buildFixPrompt, checkCandidate, writeCandidate } from "./fix/candidate.js";
 export { wordDiff } from "./fix/diff.js";
 export { judgeCandidate, type Verdict } from "./fix/judge.js";

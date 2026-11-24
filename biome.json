@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!**/*.md", "!**/.skillbabel", "!**/test/fixtures/*.jsonl"]
+    "includes": ["**", "!**/*.md", "!**/.skillbabel", "!**/test/fixtures/*.jsonl", "!action/dist"]
   },
   "formatter": {
     "enabled": true,

@@ -6,13 +6,13 @@ Los agentes deciden si activan una [Agent Skill](https://agentskills.io) leyendo
 
 skillbabel mide la activación de una skill **por idioma** y la resume en un número: el **Babel Score**.
 
-> Estado: en desarrollo. La medición (`test`) y la corrección (`fix`) funcionan con Claude Code. La GitHub Action, el badge y más agentes vienen después.
+> Estado: en desarrollo. La medición, la corrección, el badge y la GitHub Action funcionan con Claude Code. Más agentes vienen después.
 
 [Read in English](README.md)
 
 ## Inicio rápido
 
-Requisitos: Node.js 20+ y [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado y con sesión iniciada (`claude` en el PATH). No necesitas otra API key: skillbabel usa tu propio Claude Code.
+Requisitos: Node.js 22+ y [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado y con sesión iniciada (`claude` en el PATH). No necesitas otra API key: skillbabel usa tu propio Claude Code.
 
 ```bash
 # Desde el código fuente hasta la primera versión en npm
@@ -122,6 +122,57 @@ Códigos de salida: `0` se encontró una descripción mejor (o no había nada qu
 
 La candidata se evalúa con los mismos prompts que vio quien la escribió, así que el puntaje después de `fix` es optimista. Para una verificación independiente, haz commit de tu `tests.json`, genera prompts nuevos con `skillbabel init <skill-dir> --force` y vuelve a correr `test`.
 
+### `skillbabel badge <skill-dir>`
+
+Imprime el Markdown de un badge de [shields.io](https://shields.io) con el Babel Score de la última corrida de `test`, para el README de tu skill:
+
+```bash
+$ skillbabel badge examples/commit-helper
+![babel score 87](https://img.shields.io/badge/%F0%9F%8C%8D%20babel%20score-87-green)
+```
+
+El color va de rojo (menos de 30) pasando por naranja, amarillo y verde amarillento hasta verde (80 o más) y verde brillante (90 o más). `--link <url>` convierte el badge en un enlace. Si el `SKILL.md` cambió desde la última corrida, `badge` te avisa que vuelvas a correr `test`.
+
+## GitHub Action
+
+Corre skillbabel en cada pull request y hazlo fallar cuando el Babel Score baje de un umbral. Antes, genera `tests.json` localmente con `skillbabel init` y súbelo al repositorio: la action solo corre las pruebas, así los resultados se pueden comparar entre corridas.
+
+```yaml
+name: skillbabel
+on: pull_request
+
+jobs:
+  babel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: OWNER/skillbabel@v1   # reemplaza OWNER por el dueño del repositorio
+        id: babel
+        with:
+          skill-dir: skills/commit-helper
+          langs: en,es,zh,ja
+          min-score: 80
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Agrega tu API key de Anthropic como secret del repositorio con el nombre `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). Con una suscripción de Claude puedes pasar `claude-code-oauth-token` en su lugar (créalo con `claude setup-token`). La action instala Claude Code en runners Linux y macOS si no está; en Windows, instálalo en un paso anterior.
+
+| Input | Descripción |
+|---|---|
+| `skill-dir` | Directorio con `SKILL.md` y `.skillbabel/tests.json` (obligatorio) |
+| `langs` | Idiomas a probar, p. ej. `en,es,zh`. Por defecto: todos los de `tests.json` |
+| `min-score` | Hace fallar el paso por debajo de este Babel Score. Vacío: solo reporta |
+| `model` | Modelo que usa Claude Code, p. ej. `haiku`. Por defecto: el de Claude Code |
+| `trials` | Corridas por prompt (por defecto 1) |
+| `concurrency` | Sesiones en paralelo (por defecto 4) |
+| `anthropic-api-key` | API key, desde un secret |
+| `claude-code-oauth-token` | Token de suscripción, como alternativa a la key |
+| `claude-code-version` | Versión a instalar si falta: un número, `stable` (por defecto) o `latest` |
+
+Outputs: `babel-score`, `badge` (Markdown) y `report` (ruta al reporte JSON). El reporte completo en Markdown también aparece en el resumen del job.
+
+**Costo.** Cada prompt es una sesión corta de Claude Code que se cobra a tu API key. Según nuestras corridas: los 59 prompts por defecto cuestan aproximadamente **entre $1.50 y $2.50 con el modelo por defecto** (Opus 5.5) y **menos de $0.15 con `model: haiku`**. Multiplica por `trials`. Los prompts que activan la skill se cortan antes y cuestan menos que los que no. Son estimaciones; revisa tu consumo en la Anthropic Console.
+
 ## El Babel Score
 
 ```
@@ -172,7 +223,8 @@ npm install
 npm test          # vitest
 npm run lint      # biome
 npm run typecheck
-npm run build     # tsup → dist/
+npm run build     # tsup → dist/ (el paquete de npm)
+npm run build:action  # tsup → action/dist/index.mjs (súbelo al repo; el CI verifica que esté al día)
 ```
 
 Para agregar un agente, implementa la interfaz `AgentRunner` (`src/runners/types.ts`) en un archivo y regístralo en `src/runners/index.ts`. Los tests unitarios usan `MockRunner` y un ejecutable `claude` falso, así que nunca llaman a un agente real.

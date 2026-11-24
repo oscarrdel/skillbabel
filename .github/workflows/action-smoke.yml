@@ -1,0 +1,26 @@
+# Runs the action from this repository against the example skill with real Claude Code.
+# Manual only, because it needs the ANTHROPIC_API_KEY secret and costs a few cents (haiku).
+name: Action smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: babel
+        uses: ./
+        with:
+          skill-dir: examples/commit-helper
+          langs: en,es,ja
+          model: haiku
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Show the outputs
+        run: |
+          echo "Babel Score: ${{ steps.babel.outputs.babel-score }}"
+          echo "Badge: ${{ steps.babel.outputs.badge }}"

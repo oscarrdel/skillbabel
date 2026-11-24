@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, CommanderError, Option } from "commander";
 import pc from "picocolors";
+import { badgeCommand } from "./commands/badge.js";
 import { fixCommand, MAX_FIX_ATTEMPTS } from "./commands/fix.js";
 import { initCommand } from "./commands/init.js";
 import { testCommand } from "./commands/test.js";
@@ -85,6 +86,15 @@ withRunOptions(
   .option("-v, --verbose", "print each candidate description")
   .action(async (dir: string, options) => {
     process.exitCode = await fixCommand(dir, options);
+  });
+
+program
+  .command("badge")
+  .description("print a shields.io badge with the Babel Score of the last test run")
+  .argument("<skill-dir>", "directory that contains SKILL.md")
+  .option("--link <url>", "make the badge a link to <url>")
+  .action(async (dir: string, options) => {
+    process.exitCode = await badgeCommand(dir, options);
   });
 
 process.once("SIGINT", () => {

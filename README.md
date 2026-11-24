@@ -6,13 +6,13 @@ Agents decide whether to activate an [Agent Skill](https://agentskills.io) by re
 
 skillbabel measures skill activation **per language** and gives you one number for it: the **Babel Score**.
 
-> Status: early development. Measuring (`test`) and fixing (`fix`) work with Claude Code. The GitHub Action, the badge and more agents are coming.
+> Status: early development. Measuring, fixing, the badge and the GitHub Action work with Claude Code. More agents are coming.
 
 [Leer en español](README.es.md)
 
 ## Quick start
 
-Requirements: Node.js 20+ and [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and signed in (`claude` on your PATH). No extra API key is needed: skillbabel drives your own Claude Code.
+Requirements: Node.js 22+ and [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and signed in (`claude` on your PATH). No extra API key is needed: skillbabel drives your own Claude Code.
 
 ```bash
 # From source until the first npm release
@@ -122,6 +122,57 @@ Exit codes: `0` a better description was found (or nothing needed fixing), `1` n
 
 The candidate is judged on the same prompts the writer saw, so the score after `fix` is optimistic. For an independent check, commit your `tests.json`, generate new prompts with `skillbabel init <skill-dir> --force`, and run `test` again.
 
+### `skillbabel badge <skill-dir>`
+
+Prints the Markdown for a [shields.io](https://shields.io) badge with the Babel Score of the last `test` run, for your skill's README:
+
+```bash
+$ skillbabel badge examples/commit-helper
+![babel score 87](https://img.shields.io/badge/%F0%9F%8C%8D%20babel%20score-87-green)
+```
+
+The color goes from red (below 30) through orange, yellow and yellow-green to green (80+) and bright green (90+). `--link <url>` wraps the badge in a link. If `SKILL.md` changed since the last run, `badge` warns you to run `test` again.
+
+## GitHub Action
+
+Run skillbabel on every pull request and fail it when the Babel Score drops below a threshold. Generate `tests.json` locally with `skillbabel init` and commit it first: the action only runs the tests, so results stay comparable between runs.
+
+```yaml
+name: skillbabel
+on: pull_request
+
+jobs:
+  babel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: OWNER/skillbabel@v1   # replace OWNER with the repository owner
+        id: babel
+        with:
+          skill-dir: skills/commit-helper
+          langs: en,es,zh,ja
+          min-score: 80
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Add your Anthropic API key as a repository secret named `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). With a Claude subscription you can pass `claude-code-oauth-token` instead (create one with `claude setup-token`). The action installs Claude Code on Linux and macOS runners if it is missing; on Windows, install it in an earlier step.
+
+| Input | Description |
+|---|---|
+| `skill-dir` | Directory with `SKILL.md` and `.skillbabel/tests.json` (required) |
+| `langs` | Languages to test, e.g. `en,es,zh`. Default: all in `tests.json` |
+| `min-score` | Fail the step below this Babel Score. Empty: only report |
+| `model` | Model Claude Code uses, e.g. `haiku`. Default: Claude Code's default |
+| `trials` | Runs per prompt (default 1) |
+| `concurrency` | Sessions in parallel (default 4) |
+| `anthropic-api-key` | API key, from a secret |
+| `claude-code-oauth-token` | Subscription token, as an alternative to the key |
+| `claude-code-version` | Version to install if missing: a number, `stable` (default) or `latest` |
+
+Outputs: `babel-score`, `badge` (Markdown) and `report` (path to the JSON report). The full Markdown report also appears in the job summary.
+
+**Cost.** Each prompt is one short Claude Code session billed to your API key. From our own runs: the 59 default prompts cost roughly **$1.50 to $2.50 with the default model** (Opus 5.5) and **under $0.15 with `model: haiku`**. Multiply by `trials`. Prompts that activate the skill stop early and cost less than the ones that don't. These are estimates; check your usage in the Anthropic Console.
+
 ## The Babel Score
 
 ```
@@ -172,7 +223,8 @@ npm install
 npm test          # vitest
 npm run lint      # biome
 npm run typecheck
-npm run build     # tsup → dist/
+npm run build     # tsup → dist/ (the npm package)
+npm run build:action  # tsup → action/dist/index.mjs (commit it; CI checks it is up to date)
 ```
 
 New agents implement the `AgentRunner` interface (`src/runners/types.ts`) in one file and are registered in `src/runners/index.ts`. Unit tests use `MockRunner` and a fake `claude` executable, so they never call a real agent.

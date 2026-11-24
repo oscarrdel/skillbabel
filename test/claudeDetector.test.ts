@@ -115,6 +115,7 @@ describe("buildClaudeTestArgs", () => {
     expect(args.join(" ")).toContain("--output-format stream-json");
     expect(args.join(" ")).toContain("--setting-sources project");
     expect(args.join(" ")).toContain("--permission-mode dontAsk");
+    expect(args).toContain("--exclude-dynamic-system-prompt-sections");
     const blocked = args[args.indexOf("--disallowedTools") + 1]?.split(",");
     expect(blocked).toEqual(expect.arrayContaining(["Bash", "Write", "Edit", "PowerShell"]));
     expect(args.slice(-2)).toEqual(["--model", "haiku"]);

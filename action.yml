@@ -1,0 +1,50 @@
+name: skillbabel
+description: Check that an Agent Skill activates when users write in other languages, and fail below a Babel Score.
+author: Oscar Reyes
+branding:
+  icon: globe
+  color: blue
+
+inputs:
+  skill-dir:
+    description: Directory that contains SKILL.md and .skillbabel/tests.json. Generate the tests locally with `skillbabel init` and commit them.
+    required: true
+  langs:
+    description: Comma-separated language codes to test, for example en,es,zh. Defaults to every language in tests.json.
+    required: false
+  min-score:
+    description: Fail the step when the Babel Score is below this number (0 to 100). Leave empty to only report.
+    required: false
+  model:
+    description: Model Claude Code uses, for example haiku. Defaults to Claude Code's default model.
+    required: false
+  trials:
+    description: How many times to run each prompt. More trials give steadier scores and cost more.
+    required: false
+    default: "1"
+  concurrency:
+    description: Claude Code sessions in parallel.
+    required: false
+    default: "4"
+  anthropic-api-key:
+    description: Anthropic API key. Pass it from a repository secret named ANTHROPIC_API_KEY.
+    required: false
+  claude-code-oauth-token:
+    description: Alternative to the API key for Claude subscriptions (create it with `claude setup-token`).
+    required: false
+  claude-code-version:
+    description: Claude Code version to install when it is not already on the runner. A version number, stable or latest.
+    required: false
+    default: stable
+
+outputs:
+  babel-score:
+    description: Babel Score from 0 to 100, or empty when it could not be computed.
+  badge:
+    description: Markdown for a shields.io badge with the score.
+  report:
+    description: Path to the full JSON report (.skillbabel/last-run.json).
+
+runs:
+  using: node24
+  main: action/dist/index.mjs
