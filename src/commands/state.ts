@@ -1,15 +1,19 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { LAST_RUN_FILE, stateDir } from "../testsFile.js";
+import { FIX_PROPOSAL_FILE, LAST_RUN_FILE, stateDir } from "../testsFile.js";
+
+/** Files in `.skillbabel/` that are per-run output and should stay out of git. */
+const IGNORED = [LAST_RUN_FILE, FIX_PROPOSAL_FILE];
 
 /** Keeps per-run output out of git while tests.json stays versioned. */
 export async function ensureStateGitignore(skillDir: string): Promise<void> {
   const dir = stateDir(skillDir);
   const file = path.join(dir, ".gitignore");
-  try {
-    await access(file);
-  } catch {
-    await mkdir(dir, { recursive: true });
-    await writeFile(file, `${LAST_RUN_FILE}\n`, "utf8");
-  }
+  const current = await readFile(file, "utf8").catch(() => "");
+  const lines = current.split(/\r?\n/).map((line) => line.trim());
+  const missing = IGNORED.filter((entry) => !lines.includes(entry));
+  if (missing.length === 0) return;
+  const prefix = current && !current.endsWith("\n") ? `${current}\n` : current;
+  await mkdir(dir, { recursive: true });
+  await writeFile(file, `${prefix}${missing.join("\n")}\n`, "utf8");
 }

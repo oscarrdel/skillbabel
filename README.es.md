@@ -6,7 +6,7 @@ Los agentes deciden si activan una [Agent Skill](https://agentskills.io) leyendo
 
 skillbabel mide la activación de una skill **por idioma** y la resume en un número: el **Babel Score**.
 
-> Estado: en desarrollo (fase 1). La medición funciona con Claude Code. `fix`, la GitHub Action, el badge y más agentes vienen después.
+> Estado: en desarrollo. La medición (`test`) y la corrección (`fix`) funcionan con Claude Code. La GitHub Action, el badge y más agentes vienen después.
 
 [Read in English](README.md)
 
@@ -24,6 +24,9 @@ node dist/cli.js init examples/commit-helper
 
 # 2. Córrelos contra Claude Code y obtén el reporte
 node dist/cli.js test examples/commit-helper
+
+# 3. Reescribe la descripción para los idiomas que fallan (simulación; agrega --write para aplicarla)
+node dist/cli.js fix examples/commit-helper
 ```
 
 Ejemplo de reporte (Claude Code, `--model haiku`, dos idiomas):
@@ -74,9 +77,50 @@ Corre cada prompt contra el agente y detecta si la skill se activó. Antes de em
 | `--min-score <n>` | Sale con código 1 si el Babel Score es menor que n (para CI) |
 | `-v, --verbose` | Lista cada prompt que salió mal |
 
-El resultado completo de la última corrida también se guarda en `.skillbabel/last-run.json`, que queda fuera de git.
+El resultado completo de la última corrida también se guarda en `.skillbabel/last-run.json`. skillbabel agrega un `.skillbabel/.gitignore` para que ese archivo (y la propuesta de `fix`) queden fuera de git.
 
 Códigos de salida: `0` éxito, `1` Babel Score por debajo de `--min-score`, `2` error de uso o de configuración.
+
+### `skillbabel fix <skill-dir>`
+
+Reescribe la `description` para que la skill se active en los idiomas donde falla, y comprueba el resultado con una corrida nueva:
+
+1. Mide la descripción actual, o reutiliza `.skillbabel/last-run.json` si se hizo con la misma descripción, agente, modelo y prompts.
+2. Le da a Claude Code la descripción actual y los prompts que fallaron, y le pide una descripción nueva que mantenga el núcleo en inglés y agregue frases de activación cortas en los idiomas que fallaron.
+3. Valida la candidata: máximo 1024 caracteres, sin etiquetas XML y sin texto copiado de los prompts de prueba (4 o más palabras seguidas, o 8 o más caracteres en chino, japonés o tailandés). Si no, la descripción podría memorizarse el examen.
+4. Vuelve a correr todos los prompts. La candidata se acepta solo si sube la activación en los idiomas no ingleses, el inglés no empeora y las falsas activaciones no aumentan. Si falla, los motivos vuelven a Claude para el siguiente intento, hasta 3 intentos.
+
+Por defecto `fix` es una simulación: muestra un diff por palabras y los puntajes de antes y después, y guarda la descripción aceptada en `.skillbabel/fix-proposal.json`. Corre el mismo comando con `--write` para aplicarla al `SKILL.md` sin correr nada de nuevo. Solo cambia el valor de `description`; el resto del archivo queda idéntico, byte por byte.
+
+```
+Description (176 → 596 characters)
+  Writes clear Conventional Commits messages from staged git changes. Use when … for a commit.{+ Also use
+  for requests in other languages, e.g. es: "mensaje de commit", "redactar el commit"; ja: "コミットメッセージ",
+  "件名と本文"; hi: "कमिट मैसेज"; ar: "رسالة commit", … +}
+
+  Activation         before      after
+  en English            67%  →     67%
+  es Spanish            50%  →     75% ▲
+  ja Japanese           75%  →    100% ▲
+  hi Hindi              50%  →     75% ▲
+  ar Arabic             50%  →    100% ▲
+  ─────────────────────────────────────
+  Babel Score            84  →    100 ▲
+  False activations      0%  →     0%
+```
+
+| Opción | Descripción |
+|---|---|
+| `--write` | Escribe la descripción aceptada en `SKILL.md` |
+| `--attempts <n>` | Candidatas a probar, de 1 a 3 (por defecto 3) |
+| `--writer-model <modelo>` | Modelo que usa Claude Code para escribir las descripciones |
+| `--fresh` | Ignora la línea base y la propuesta guardadas, y mide de nuevo |
+| `-v, --verbose` | Muestra cada descripción candidata |
+| `--agent`, `--langs`, `--trials`, `--concurrency`, `--timeout`, `--model`, `-y` | Igual que en `test` |
+
+Códigos de salida: `0` se encontró una descripción mejor (o no había nada que arreglar), `1` ninguna candidata pasó, `2` error de uso o de configuración.
+
+La candidata se evalúa con los mismos prompts que vio quien la escribió, así que el puntaje después de `fix` es optimista. Para una verificación independiente, haz commit de tu `tests.json`, genera prompts nuevos con `skillbabel init <skill-dir> --force` y vuelve a correr `test`.
 
 ## El Babel Score
 
@@ -115,7 +159,7 @@ claude -p --output-format stream-json --verbose --no-session-persistence
 
 ## Preguntas frecuentes
 
-**¿Cuánto cuesta?** Cada corrida es una sesión corta de Claude Code. Las corridas positivas se cortan en cuanto la skill se activa. Como referencia: con el modelo por defecto (Opus 5.5), `init` para 10 idiomas costó unos $0.22 y 23 corridas de `test` reportaron unos $0.48 (las corridas cortadas antes no reportan su costo, así que el total real es algo mayor). Con `--model haiku` es mucho más barato. Si usas una suscripción de Claude, las corridas cuentan para tus límites de uso.
+**¿Cuánto cuesta?** Cada corrida es una sesión corta de Claude Code. Las corridas positivas se cortan en cuanto la skill se activa. Como referencia: con el modelo por defecto (Opus 5.5), `init` para 10 idiomas costó unos $0.22 y 23 corridas de `test` reportaron unos $0.48 (las corridas cortadas antes no reportan su costo, así que el total real es algo mayor). Con `--model haiku` es mucho más barato. `fix` abre hasta 4 corridas completas (línea base más 3 intentos; la línea base se omite si se puede reutilizar la última corrida de `test`) y hasta 3 llamadas cortas para escribir descripciones, que cuestan entre $0.03 y $0.05 cada una con el modelo por defecto. Si usas una suscripción de Claude, las corridas cuentan para tus límites de uso.
 
 **¿Qué datos se envían?** Tu `SKILL.md` y los prompts de prueba van a Anthropic a través de tu propio Claude Code, igual que cuando usas Claude Code tú mismo. skillbabel no tiene servidor y no recolecta nada.
 

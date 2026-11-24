@@ -4,5 +4,6 @@ coverage/
 *.log
 .DS_Store
 
-# Per-run results written by `skillbabel test` (tests.json itself should be committed)
+# Per-run output of `skillbabel test` and `fix` (tests.json itself should be committed)
 **/.skillbabel/last-run.json
+**/.skillbabel/fix-proposal.json

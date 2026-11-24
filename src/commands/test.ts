@@ -1,29 +1,15 @@
 import { writeFile } from "node:fs/promises";
 import pc from "picocolors";
-import { parseLangList } from "../langs.js";
 import { renderMarkdownReport } from "../report/markdown.js";
-import type { Report } from "../report/report.js";
-import { toReportCases } from "../report/report.js";
 import { renderTerminalReport } from "../report/terminal.js";
-import { createRunner } from "../runners/index.js";
 import type { AgentRunner } from "../runners/types.js";
-import { summarize } from "../score.js";
-import { loadSkill } from "../skill.js";
-import { countRuns, runSuite } from "../suite.js";
-import { lastRunPath, orderedLanguages, readTestsFile, writeJson } from "../testsFile.js";
-import { confirm, createProgress, displayPath, log } from "../util/cli.js";
-import { UserError } from "../util/errors.js";
-import { VERSION } from "../version.js";
+import { countRuns } from "../suite.js";
+import { lastRunPath, writeJson } from "../testsFile.js";
+import { confirm, displayPath, log } from "../util/cli.js";
+import { loadRunContext, type RunOptions, runReport, sessionsLabel } from "./run.js";
 import { ensureStateGitignore } from "./state.js";
 
-export interface TestOptions {
-  agent: string;
-  langs?: string;
-  trials: number;
-  concurrency: number;
-  /** Per-run timeout in seconds. */
-  timeout: number;
-  model?: string;
+export interface TestOptions extends RunOptions {
   yes?: boolean;
   json?: boolean;
   markdown?: string;
@@ -45,41 +31,13 @@ export async function testCommand(
   deps: TestDeps = {},
 ): Promise<number> {
   const write = deps.write ?? ((text: string) => process.stdout.write(text));
-  const skill = await loadSkill(dir);
-  for (const warning of skill.warnings) log.warn(warning);
+  const context = await loadRunContext(dir, options, deps.runner);
+  const { skill, cases, runner } = context;
 
-  const tests = await readTestsFile(skill.dir);
-  if (tests.skill !== skill.name) {
-    log.warn(
-      `tests.json was written for "${tests.skill}", but the skill is now named "${skill.name}".`,
-    );
-  }
-  let cases = tests.cases;
-  let langOrder = orderedLanguages(tests);
-  if (options.langs) {
-    const wanted = parseLangList(options.langs);
-    const missing = wanted.filter((lang) => !langOrder.includes(lang));
-    if (missing.length > 0) {
-      throw new UserError(
-        `tests.json has no prompts for: ${missing.join(", ")}.`,
-        `Regenerate with: skillbabel init ${displayPath(skill.dir)} --force --langs ${[...langOrder, ...missing].join(",")}`,
-      );
-    }
-    cases = cases.filter((testCase) => wanted.includes(testCase.lang));
-    langOrder = wanted;
-  }
-
-  const runner = deps.runner ?? createRunner(options.agent);
-  const info = await runner.check();
-  const total = countRuns(cases, options.trials);
-  if (runner.experimental) {
-    log.warn(
-      `${runner.displayName} support is experimental: activation detection may miss some cases.`,
-    );
-  }
   if (!options.yes) {
+    const total = countRuns(cases, options.trials);
     const ok = await confirm(
-      `This will start ${pc.bold(String(total))} ${runner.displayName} sessions (${cases.length} prompts × ${options.trials} trial${options.trials === 1 ? "" : "s"}, ${options.concurrency} at a time). Continue?`,
+      `This will start ${sessionsLabel(total, runner)} (${cases.length} prompts × ${options.trials} trial${options.trials === 1 ? "" : "s"}, ${options.concurrency} at a time). Continue?`,
     );
     if (!ok) {
       log.info("Cancelled.");
@@ -87,52 +45,7 @@ export async function testCommand(
     }
   }
 
-  const startedAt = new Date();
-  const progress = createProgress();
-  let activated = 0;
-  let errors = 0;
-  progress.update(pc.dim(`Running 0/${total}…`));
-  let results: Awaited<ReturnType<typeof runSuite>>;
-  try {
-    results = await runSuite({
-      runner,
-      skill: { name: skill.name, dir: skill.dir },
-      cases,
-      trials: options.trials,
-      concurrency: options.concurrency,
-      timeoutMs: options.timeout * 1000,
-      ...(options.model ? { model: options.model } : {}),
-      onProgress: ({ done, result }) => {
-        if (result.error) errors += 1;
-        else if (result.activated) activated += 1;
-        progress.update(
-          pc.dim(
-            `Running ${done}/${total} · ${activated} activated${errors ? ` · ${errors} errors` : ""}`,
-          ),
-        );
-      },
-    });
-  } finally {
-    progress.done();
-  }
-
-  const report: Report = {
-    tool: { name: "skillbabel", version: VERSION },
-    skill: { name: skill.name, description: skill.description },
-    agent: {
-      id: runner.id,
-      name: runner.displayName,
-      version: info.version,
-      model: options.model ?? null,
-      experimental: runner.experimental ?? false,
-    },
-    startedAt: startedAt.toISOString(),
-    durationMs: Date.now() - startedAt.getTime(),
-    trials: options.trials,
-    summary: summarize(results, langOrder),
-    cases: toReportCases(results),
-  };
-
+  const report = await runReport(context, options);
   await writeJson(lastRunPath(skill.dir), report);
   await ensureStateGitignore(skill.dir);
   if (options.markdown) {
@@ -142,11 +55,10 @@ export async function testCommand(
   if (options.json) {
     write(`${JSON.stringify(report, null, 2)}\n`);
   } else {
-    const color = deps.color ?? undefined;
     write(
       renderTerminalReport(report, {
         verbose: options.verbose ?? false,
-        ...(color === undefined ? {} : { color }),
+        ...(deps.color === undefined ? {} : { color: deps.color }),
       }),
     );
   }

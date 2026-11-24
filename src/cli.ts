@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, CommanderError, Option } from "commander";
 import pc from "picocolors";
+import { fixCommand, MAX_FIX_ATTEMPTS } from "./commands/fix.js";
 import { initCommand } from "./commands/init.js";
 import { testCommand } from "./commands/test.js";
 import { DEFAULT_LANGS } from "./langs.js";
@@ -30,19 +31,28 @@ program
     await initCommand(dir, options);
   });
 
-program
-  .command("test")
-  .description("run the prompts against an agent and report activation per language")
-  .argument("<skill-dir>", "directory that contains SKILL.md and .skillbabel/tests.json")
-  .addOption(
-    new Option("--agent <agent>", "agent to test").choices(Object.keys(RUNNERS)).default("claude"),
-  )
-  .option("--langs <codes>", "only test these languages (comma-separated)")
-  .option("--trials <n>", "run each prompt n times", intOption(1, 50), 1)
-  .option("--concurrency <n>", "agent sessions in parallel", intOption(1, 32), 4)
-  .option("--timeout <seconds>", "time limit per run", intOption(10, 3600), 90)
-  .option("--model <model>", "model the agent uses (default: the agent's default)")
-  .option("-y, --yes", "skip the confirmation prompt")
+/** Options shared by the commands that run prompts against an agent. */
+function withRunOptions(command: Command): Command {
+  return command
+    .addOption(
+      new Option("--agent <agent>", "agent to test")
+        .choices(Object.keys(RUNNERS))
+        .default("claude"),
+    )
+    .option("--langs <codes>", "only test these languages (comma-separated)")
+    .option("--trials <n>", "run each prompt n times", intOption(1, 50), 1)
+    .option("--concurrency <n>", "agent sessions in parallel", intOption(1, 32), 4)
+    .option("--timeout <seconds>", "time limit per run", intOption(10, 3600), 90)
+    .option("--model <model>", "model the agent uses (default: the agent's default)")
+    .option("-y, --yes", "skip the confirmation prompt");
+}
+
+withRunOptions(
+  program
+    .command("test")
+    .description("run the prompts against an agent and report activation per language")
+    .argument("<skill-dir>", "directory that contains SKILL.md and .skillbabel/tests.json"),
+)
   .option("--json", "print the full report as JSON")
   .option("--markdown <file>", "also write a Markdown report to <file>")
   .option(
@@ -53,6 +63,28 @@ program
   .option("-v, --verbose", "list every prompt that went the wrong way")
   .action(async (dir: string, options) => {
     process.exitCode = await testCommand(dir, options);
+  });
+
+withRunOptions(
+  program
+    .command("fix")
+    .description(
+      "rewrite the description so the skill activates in more languages (dry run unless --write)",
+    )
+    .argument("<skill-dir>", "directory that contains SKILL.md and .skillbabel/tests.json"),
+)
+  .option(
+    "--attempts <n>",
+    `candidate descriptions to test (at most ${MAX_FIX_ATTEMPTS})`,
+    intOption(1, MAX_FIX_ATTEMPTS),
+    MAX_FIX_ATTEMPTS,
+  )
+  .option("--writer-model <model>", "model Claude Code uses to write the new description")
+  .option("--write", "write the accepted description to SKILL.md")
+  .option("--fresh", "ignore the saved baseline and proposal, and measure again")
+  .option("-v, --verbose", "print each candidate description")
+  .action(async (dir: string, options) => {
+    process.exitCode = await fixCommand(dir, options);
   });
 
 process.once("SIGINT", () => {

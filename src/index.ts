@@ -1,4 +1,7 @@
 // Programmatic API. The CLI (src/cli.ts) is built on top of these.
+export { buildFixPrompt, checkCandidate, writeCandidate } from "./fix/candidate.js";
+export { wordDiff } from "./fix/diff.js";
+export { judgeCandidate, type Verdict } from "./fix/judge.js";
 export { generateTests } from "./generate.js";
 export { DEFAULT_LANGS, LANGUAGES, type Language } from "./langs.js";
 export { renderMarkdownReport } from "./report/markdown.js";
@@ -26,6 +29,12 @@ export {
   type Summary,
   summarize,
 } from "./score.js";
-export { loadSkill, parseSkill, type Skill, validateDescription } from "./skill.js";
+export {
+  loadSkill,
+  parseSkill,
+  replaceDescription,
+  type Skill,
+  validateDescription,
+} from "./skill.js";
 export { type CaseResult, runSuite } from "./suite.js";
 export { parseTestsFile, readTestsFile, type TestCase, type TestsFile } from "./testsFile.js";

@@ -10,7 +10,8 @@ export const MAX_DESCRIPTION_LENGTH = 1024;
 
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const XML_TAG_PATTERN = /<\/?[A-Za-z][\w.:-]*(?:\s[^<>]*)?\/?>/;
-const FRONTMATTER_PATTERN = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
+// `d` gives match indices, used to rewrite the frontmatter in place. U+FEFF is an optional BOM.
+const FRONTMATTER_PATTERN = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/d;
 
 export interface Skill {
   /** Absolute path of the skill directory. */
@@ -125,6 +126,37 @@ export function parseSkill(raw: string, dir: string): Skill {
     raw,
     warnings,
   };
+}
+
+/**
+ * Returns SKILL.md content with only the `description` value replaced. Everything else
+ * (other keys, comments, key order, line endings, the body) is kept byte for byte.
+ */
+export function replaceDescription(raw: string, description: string): string {
+  const match = FRONTMATTER_PATTERN.exec(raw);
+  const span = match?.indices?.[1];
+  if (!span) throw new UserError(`${SKILL_FILE} has no YAML frontmatter.`);
+  const [start, end] = span;
+  const frontmatter = raw.slice(start, end);
+  const doc = YAML.parseDocument(frontmatter);
+  const pair = YAML.isMap(doc.contents)
+    ? doc.contents.items.find((item) => YAML.isScalar(item.key) && item.key.value === "description")
+    : undefined;
+  const node = pair?.value;
+  if (!YAML.isNode(node) || !node.range) {
+    throw new UserError(`${SKILL_FILE} has no description to replace.`);
+  }
+  const [valueStart, valueEnd] = node.range;
+  // Block scalars include their final line break in the range; keep it.
+  const trailing = /\s*$/.exec(frontmatter.slice(valueStart, valueEnd))?.[0] ?? "";
+  const rendered = YAML.stringify(description, { lineWidth: 0 }).trimEnd();
+  const updated =
+    frontmatter.slice(0, valueStart) + rendered + trailing + frontmatter.slice(valueEnd);
+  const result = raw.slice(0, start) + updated + raw.slice(end);
+  if (splitFrontmatter(result).frontmatter.description !== description) {
+    throw new Error("Internal error: the new description did not survive a YAML round trip.");
+  }
+  return result;
 }
 
 /** Loads a skill from its directory (or from a path to its SKILL.md). */

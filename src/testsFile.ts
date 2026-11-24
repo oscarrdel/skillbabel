@@ -6,6 +6,7 @@ import { errorMessage, UserError } from "./util/errors.js";
 export const STATE_DIR = ".skillbabel";
 export const TESTS_FILE = "tests.json";
 export const LAST_RUN_FILE = "last-run.json";
+export const FIX_PROPOSAL_FILE = "fix-proposal.json";
 
 const testCaseSchema = z.object({
   id: z.string().min(1),
@@ -49,6 +50,10 @@ export function testsPath(skillDir: string): string {
 
 export function lastRunPath(skillDir: string): string {
   return path.join(stateDir(skillDir), LAST_RUN_FILE);
+}
+
+export function fixProposalPath(skillDir: string): string {
+  return path.join(stateDir(skillDir), FIX_PROPOSAL_FILE);
 }
 
 /** Languages in display order: the declared order first, then any others found in cases. */

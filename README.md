@@ -6,7 +6,7 @@ Agents decide whether to activate an [Agent Skill](https://agentskills.io) by re
 
 skillbabel measures skill activation **per language** and gives you one number for it: the **Babel Score**.
 
-> Status: early development (phase 1). Measuring works with Claude Code. `fix`, the GitHub Action, the badge and more agents are coming.
+> Status: early development. Measuring (`test`) and fixing (`fix`) work with Claude Code. The GitHub Action, the badge and more agents are coming.
 
 [Leer en español](README.es.md)
 
@@ -24,6 +24,9 @@ node dist/cli.js init examples/commit-helper
 
 # 2. Run them against Claude Code and get the report
 node dist/cli.js test examples/commit-helper
+
+# 3. Rewrite the description for the languages that fail (dry run; add --write to apply)
+node dist/cli.js fix examples/commit-helper
 ```
 
 Example report (Claude Code, `--model haiku`, two languages):
@@ -74,9 +77,50 @@ Runs every prompt against the agent and detects whether the skill activated. It 
 | `--min-score <n>` | Exit with code 1 if the Babel Score is below n (for CI) |
 | `-v, --verbose` | List every prompt that went the wrong way |
 
-The full result of the last run is also saved to `.skillbabel/last-run.json`, which is git-ignored.
+The full result of the last run is also saved to `.skillbabel/last-run.json`. skillbabel adds a `.skillbabel/.gitignore` so that file (and the `fix` proposal) stays out of git.
 
 Exit codes: `0` success, `1` Babel Score below `--min-score`, `2` usage or setup error.
+
+### `skillbabel fix <skill-dir>`
+
+Rewrites the `description` so the skill activates in the languages where it fails, and checks the result with a new run:
+
+1. Measures the current description, or reuses `.skillbabel/last-run.json` when it was made with the same description, agent, model and prompts.
+2. Gives Claude Code the current description and the prompts that failed, and asks for a new description that keeps the English core and adds short trigger phrases in the failing languages.
+3. Validates the candidate: at most 1024 characters, no XML tags, and no wording lifted from the test prompts (4 or more consecutive words, or 8 or more characters in Chinese, Japanese or Thai). Otherwise the description could memorize the test.
+4. Runs every prompt again. The candidate is accepted only if non-English activation improves, English does not get worse, and false activations do not increase. If it fails, the reasons go back to Claude for the next try, up to 3 attempts.
+
+By default `fix` is a dry run. It prints a word diff and the before/after scores, and saves the accepted description to `.skillbabel/fix-proposal.json`. Run the same command with `--write` to apply it to `SKILL.md` without any new runs. Only the `description` value changes; the rest of the file stays byte for byte.
+
+```
+Description (176 → 596 characters)
+  Writes clear Conventional Commits messages from staged git changes. Use when … for a commit.{+ Also use
+  for requests in other languages, e.g. es: "mensaje de commit", "redactar el commit"; ja: "コミットメッセージ",
+  "件名と本文"; hi: "कमिट मैसेज"; ar: "رسالة commit", … +}
+
+  Activation         before      after
+  en English            67%  →     67%
+  es Spanish            50%  →     75% ▲
+  ja Japanese           75%  →    100% ▲
+  hi Hindi              50%  →     75% ▲
+  ar Arabic             50%  →    100% ▲
+  ─────────────────────────────────────
+  Babel Score            84  →    100 ▲
+  False activations      0%  →     0%
+```
+
+| Option | Description |
+|---|---|
+| `--write` | Write the accepted description to `SKILL.md` |
+| `--attempts <n>` | Candidates to test, 1 to 3 (default 3) |
+| `--writer-model <model>` | Model Claude Code uses to write the descriptions |
+| `--fresh` | Ignore the saved baseline and proposal, and measure again |
+| `-v, --verbose` | Print each candidate description |
+| `--agent`, `--langs`, `--trials`, `--concurrency`, `--timeout`, `--model`, `-y` | Same as in `test` |
+
+Exit codes: `0` a better description was found (or nothing needed fixing), `1` no candidate passed, `2` usage or setup error.
+
+The candidate is judged on the same prompts the writer saw, so the score after `fix` is optimistic. For an independent check, commit your `tests.json`, generate new prompts with `skillbabel init <skill-dir> --force`, and run `test` again.
 
 ## The Babel Score
 
@@ -115,7 +159,7 @@ claude -p --output-format stream-json --verbose --no-session-persistence
 
 ## FAQ
 
-**How much does it cost?** Each run is one short Claude Code session. Positive runs stop as soon as the skill activates. As a reference: with the default model (Opus 5.5), `init` for 10 languages cost about $0.22, and 23 test runs reported about $0.48 (runs stopped early don't report their cost, so the real total is somewhat higher). `--model haiku` is much cheaper. If you use a Claude subscription, runs count against your usage limits.
+**How much does it cost?** Each run is one short Claude Code session. Positive runs stop as soon as the skill activates. As a reference: with the default model (Opus 5.5), `init` for 10 languages cost about $0.22, and 23 test runs reported about $0.48 (runs stopped early don't report their cost, so the real total is somewhat higher). `--model haiku` is much cheaper. `fix` starts up to 4 full runs (baseline plus 3 attempts; the baseline is skipped when the last `test` run can be reused) and up to 3 short calls to write descriptions, which cost about $0.03 to $0.05 each with the default model. If you use a Claude subscription, runs count against your usage limits.
 
 **What data is sent?** Your `SKILL.md` and the test prompts go to Anthropic through your own Claude Code, the same as when you use Claude Code yourself. skillbabel has no server and collects nothing.
 
