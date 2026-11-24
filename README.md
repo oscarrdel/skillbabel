@@ -75,11 +75,12 @@ Runs every prompt against the agent and detects whether the skill activated. It 
 | `--json` | Print the full report as JSON on stdout |
 | `--markdown <file>` | Also write a Markdown report |
 | `--min-score <n>` | Exit with code 1 if the Babel Score is below n (for CI) |
+| `--min-activation <percent>` | Exit with code 1 if any language activates on fewer than this percent of its positive prompts |
 | `-v, --verbose` | List every prompt that went the wrong way |
 
 The full result of the last run is also saved to `.skillbabel/last-run.json`. skillbabel adds a `.skillbabel/.gitignore` so that file (and the `fix` proposal) stays out of git.
 
-Exit codes: `0` success, `1` Babel Score below `--min-score`, `2` usage or setup error.
+Exit codes: `0` success, `1` below `--min-score` or `--min-activation`, `2` usage or setup error.
 
 ### `skillbabel fix <skill-dir>`
 
@@ -152,6 +153,7 @@ jobs:
           skill-dir: skills/commit-helper
           langs: en,es,zh,ja
           min-score: 80
+          min-activation: 60
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
@@ -162,6 +164,7 @@ Add your Anthropic API key as a repository secret named `ANTHROPIC_API_KEY` (Set
 | `skill-dir` | Directory with `SKILL.md` and `.skillbabel/tests.json` (required) |
 | `langs` | Languages to test, e.g. `en,es,zh`. Default: all in `tests.json` |
 | `min-score` | Fail the step below this Babel Score. Empty: only report |
+| `min-activation` | Fail the step when any language activates on fewer than this percent of its positive prompts |
 | `model` | Model Claude Code uses, e.g. `haiku`. Default: Claude Code's default |
 | `trials` | Runs per prompt (default 1) |
 | `concurrency` | Sessions in parallel (default 4) |
@@ -180,6 +183,8 @@ Babel Score = average activation in non-English languages ÷ activation in Engli
 ```
 
 It answers "how much of your English activation survives in other languages?". It is relative to English on purpose: a description that fails in English should be fixed first, so if English activation is 0 the score is not computed and skillbabel tells you so.
+
+Because it is relative and capped at 100, a weak English baseline can still score 100: 33% in English and 50% in Spanish gives a perfect score. In CI, combine `--min-score` with `--min-activation`, which requires every language to reach a minimum share of activations on its own.
 
 The report also shows the **false activation** rate on negative prompts (lower is better) and any **other skill** the agent activated instead of yours.
 

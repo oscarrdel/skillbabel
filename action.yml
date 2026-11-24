@@ -15,6 +15,9 @@ inputs:
   min-score:
     description: Fail the step when the Babel Score is below this number (0 to 100). Leave empty to only report.
     required: false
+  min-activation:
+    description: Fail the step when any language activates on fewer than this percent of its positive prompts (0 to 100). The Babel Score is relative to English, so this checks absolute activation.
+    required: false
   model:
     description: Model Claude Code uses, for example haiku. Defaults to Claude Code's default model.
     required: false

@@ -75,11 +75,12 @@ Corre cada prompt contra el agente y detecta si la skill se activó. Antes de em
 | `--json` | Imprime el reporte completo como JSON en stdout |
 | `--markdown <archivo>` | Escribe además un reporte en Markdown |
 | `--min-score <n>` | Sale con código 1 si el Babel Score es menor que n (para CI) |
+| `--min-activation <porcentaje>` | Sale con código 1 si algún idioma se activa en menos de ese porcentaje de sus prompts positivos |
 | `-v, --verbose` | Lista cada prompt que salió mal |
 
 El resultado completo de la última corrida también se guarda en `.skillbabel/last-run.json`. skillbabel agrega un `.skillbabel/.gitignore` para que ese archivo (y la propuesta de `fix`) queden fuera de git.
 
-Códigos de salida: `0` éxito, `1` Babel Score por debajo de `--min-score`, `2` error de uso o de configuración.
+Códigos de salida: `0` éxito, `1` por debajo de `--min-score` o `--min-activation`, `2` error de uso o de configuración.
 
 ### `skillbabel fix <skill-dir>`
 
@@ -152,6 +153,7 @@ jobs:
           skill-dir: skills/commit-helper
           langs: en,es,zh,ja
           min-score: 80
+          min-activation: 60
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
@@ -162,6 +164,7 @@ Agrega tu API key de Anthropic como secret del repositorio con el nombre `ANTHRO
 | `skill-dir` | Directorio con `SKILL.md` y `.skillbabel/tests.json` (obligatorio) |
 | `langs` | Idiomas a probar, p. ej. `en,es,zh`. Por defecto: todos los de `tests.json` |
 | `min-score` | Hace fallar el paso por debajo de este Babel Score. Vacío: solo reporta |
+| `min-activation` | Hace fallar el paso si algún idioma se activa en menos de este porcentaje de sus prompts positivos |
 | `model` | Modelo que usa Claude Code, p. ej. `haiku`. Por defecto: el de Claude Code |
 | `trials` | Corridas por prompt (por defecto 1) |
 | `concurrency` | Sesiones en paralelo (por defecto 4) |
@@ -180,6 +183,8 @@ Babel Score = activación promedio en idiomas no ingleses ÷ activación en ingl
 ```
 
 Responde a "¿cuánto de tu activación en inglés sobrevive en otros idiomas?". Es relativo al inglés a propósito: si la descripción falla en inglés, hay que arreglar eso primero. Por eso, si la activación en inglés es 0, el puntaje no se calcula y skillbabel te lo indica.
+
+Como es relativo y tiene tope de 100, una base en inglés débil puede dar 100 igual: 33% en inglés y 50% en español dan un puntaje perfecto. En CI, combina `--min-score` con `--min-activation`, que exige que cada idioma alcance por sí solo un mínimo de activaciones.
 
 El reporte también muestra el porcentaje de **falsas activaciones** en los prompts negativos (cuanto más bajo, mejor) y cualquier **otra skill** que el agente activó en lugar de la tuya.
 

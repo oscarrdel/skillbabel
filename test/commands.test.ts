@@ -78,6 +78,13 @@ describe("skillbabel test", () => {
     expect((await run({ minScore: 30 })).code).toBe(0);
   });
 
+  it("exits with 1 when any language is below --min-activation", async () => {
+    // es and ja activate on 1 of 3 positives (33%); English on all.
+    expect((await run({ minActivation: 34 })).code).toBe(1);
+    expect((await run({ minActivation: 33 })).code).toBe(0);
+    expect((await run({ minScore: 30, minActivation: 50 })).code).toBe(1);
+  });
+
   it("filters languages with --langs", async () => {
     const { output } = await run({ langs: "en,ja" });
     expect(output).toContain("ja Japanese");

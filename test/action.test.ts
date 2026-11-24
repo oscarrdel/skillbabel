@@ -63,7 +63,17 @@ describe("runAction", () => {
     stdout.mockClear();
     expect(await runAction({ runner: runner(), env })).toBe(1);
     expect(stdout.mock.calls.join("")).toContain(
-      "::error title=skillbabel::Babel Score 33 is below min-score 50.",
+      "::error title=skillbabel::Babel Score 33 is below the minimum of 50.",
+    );
+  });
+
+  it("fails with an annotation when a language is below min-activation", async () => {
+    const { env } = await actionEnv({ "min-activation": "50" });
+    stdout.mockClear();
+    expect(await runAction({ runner: runner(), env })).toBe(1);
+    expect(stdout.mock.calls.join("")).toContain(
+      // Workflow commands escape % as %25; GitHub shows it as %.
+      "::error title=skillbabel::Activation is below the minimum of 50%25 in Spanish (33%25).",
     );
   });
 

@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import pc from "picocolors";
+import { checkGates } from "../gates.js";
 import { renderMarkdownReport } from "../report/markdown.js";
 import { renderTerminalReport } from "../report/terminal.js";
 import type { AgentRunner } from "../runners/types.js";
@@ -14,6 +15,8 @@ export interface TestOptions extends RunOptions {
   json?: boolean;
   markdown?: string;
   minScore?: number;
+  /** Minimum activation (percent) every language must reach. */
+  minActivation?: number;
   verbose?: boolean;
 }
 
@@ -63,14 +66,10 @@ export async function testCommand(
     );
   }
 
-  if (options.minScore !== undefined) {
-    const score = report.summary.babel.score;
-    if (score === null || score < options.minScore) {
-      log.error(
-        `Babel Score ${score ?? "n/a"} is below the required --min-score ${options.minScore}.`,
-      );
-      return 1;
-    }
-  }
-  return 0;
+  const failures = checkGates(report.summary, {
+    ...(options.minScore !== undefined ? { minScore: options.minScore } : {}),
+    ...(options.minActivation !== undefined ? { minActivation: options.minActivation } : {}),
+  });
+  for (const failure of failures) log.error(failure);
+  return failures.length > 0 ? 1 : 0;
 }

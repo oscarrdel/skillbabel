@@ -4,6 +4,7 @@ import path from "node:path";
 import { execa } from "execa";
 import { badgeMarkdown } from "./badge.js";
 import { testCommand } from "./commands/test.js";
+import { checkGates, type Gates } from "./gates.js";
 import type { Report } from "./report/report.js";
 import type { AgentRunner } from "./runners/types.js";
 import { loadSkill } from "./skill.js";
@@ -101,7 +102,11 @@ export async function runAction(deps: ActionDeps = {}): Promise<number> {
     );
   }
 
+  const gates: Gates = {};
   const minScore = intInput("min-score", 0, 100, env);
+  if (minScore !== undefined) gates.minScore = minScore;
+  const minActivation = intInput("min-activation", 0, 100, env);
+  if (minActivation !== undefined) gates.minActivation = minActivation;
   const code = await testCommand(
     skillDir,
     {
@@ -111,7 +116,7 @@ export async function runAction(deps: ActionDeps = {}): Promise<number> {
       concurrency: intInput("concurrency", 1, 32, env) ?? 4,
       timeout: 90,
       ...(getInput("model", env) ? { model: getInput("model", env) } : {}),
-      ...(minScore !== undefined ? { minScore } : {}),
+      ...gates,
       ...(env.GITHUB_STEP_SUMMARY ? { markdown: env.GITHUB_STEP_SUMMARY } : {}),
       yes: true,
       verbose: true,
@@ -125,10 +130,8 @@ export async function runAction(deps: ActionDeps = {}): Promise<number> {
   await setOutput("babel-score", score === null ? "" : String(score), env);
   await setOutput("badge", badgeMarkdown(score), env);
   await setOutput("report", lastRunPath(skill.dir), env);
-  if (code === 1 && minScore !== undefined) {
-    process.stdout.write(
-      `::error title=skillbabel::${escapeCommand(`Babel Score ${score ?? "n/a"} is below min-score ${minScore}.`)}\n`,
-    );
+  for (const failure of checkGates(report.summary, gates)) {
+    process.stdout.write(`::error title=skillbabel::${escapeCommand(failure)}\n`);
   }
   return code;
 }

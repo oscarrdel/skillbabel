@@ -61,6 +61,11 @@ withRunOptions(
     "exit with code 1 if the Babel Score is below n (for CI)",
     intOption(0, 100),
   )
+  .option(
+    "--min-activation <percent>",
+    "exit with code 1 if any language activates on fewer than <percent>% of its positive prompts",
+    intOption(0, 100),
+  )
   .option("-v, --verbose", "list every prompt that went the wrong way")
   .action(async (dir: string, options) => {
     process.exitCode = await testCommand(dir, options);
