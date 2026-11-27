@@ -4,7 +4,7 @@
 
 skillbabel mide si una [Agent Skill](https://agentskills.io) se activa cuando la gente le escribe a su agente de código en otros idiomas, y reescribe la descripción de la skill cuando no lo hace.
 
-![skillbabel probando una skill en varios idiomas y luego arreglando su descripción](docs/demo.gif)
+![skillbabel probando una skill en seis idiomas y luego imprimiendo su badge para el README](docs/demo.gif)
 
 > Estado: en desarrollo. Todo funciona con Claude Code; el soporte para Codex CLI y Gemini CLI es experimental. · [Read in English](README.md)
 

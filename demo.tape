@@ -2,9 +2,10 @@
 #
 #   npm run build && mkdir -p docs && vhs demo.tape
 #
-# Needs vhs, ttyd and ffmpeg on PATH, plus Claude Code signed in. It makes real Claude Code
-# calls with --model haiku (about 50 short sessions, a few cents). Results vary between runs;
-# re-record if the take does not show a gap to fix.
+# Needs vhs, ttyd and ffmpeg on PATH, plus Claude Code signed in. On Windows, put Git Bash
+# first on PATH (`bash` otherwise resolves to WSL). It makes real Claude Code calls with
+# --model sonnet: 35 short sessions, about $0.30 as reported by Claude Code. VHS 0.12 on
+# Windows sometimes exits without a GIF while waiting off camera; run it again.
 
 Output docs/demo.gif
 
@@ -22,26 +23,22 @@ Set WindowBar Colorful
 
 # Off camera: point `skillbabel` at the local build and work on a fresh copy of the example.
 Hide
-Type `alias skillbabel="node $PWD/dist/cli.js"` Enter
+Type `alias skillbabel="node $PWD/dist/cli.js" && unset NO_COLOR` Enter
 Type "rm -rf /tmp/skillbabel-demo && mkdir -p /tmp/skillbabel-demo && cp -r examples/commit-helper /tmp/skillbabel-demo/ && cd /tmp/skillbabel-demo && rm -f commit-helper/.skillbabel/last-run*.json commit-helper/.skillbabel/fix-proposal.json && clear" Enter
 Sleep 1s
 Show
 
 # The skill: an English-only description.
-Type "head -4 commit-helper/SKILL.md" Sleep 300ms Enter
+Type "head -4 commit-helper/SKILL.md | fold -sw 110" Sleep 300ms Enter
 Sleep 2.5s
 
-# Measure activation in four languages.
-Type "skillbabel test commit-helper --langs en,es,ja,hi --model haiku --yes" Sleep 400ms Enter
+# Measure activation in six languages. The wait is cut from the recording.
+Type "skillbabel test commit-helper --langs en,es,ja,zh,hi,ar --model sonnet --yes" Sleep 400ms Enter
 Hide
-Wait+Screen@300s /Babel Score/
+Wait+Screen@600s /Babel Score/
 Show
-Sleep 5s
+Sleep 6s
 
-# Rewrite the description for the languages that fail (dry run: nothing is written yet).
-Type "clear" Enter
-Type "skillbabel fix commit-helper --langs en,es,ja,hi --model haiku --yes" Sleep 400ms Enter
-Hide
-Wait+Screen@900s /Dry run|No description passed|Nothing to fix/
-Show
-Sleep 7s
+# Turn the result into a README badge.
+Type "skillbabel badge commit-helper" Sleep 300ms Enter
+Sleep 4s
