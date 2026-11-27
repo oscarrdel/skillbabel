@@ -155,7 +155,7 @@ export class GeminiRunner implements AgentRunner {
   }
 
   async run(request: RunRequest): Promise<RunResult> {
-    const started = Date.now();
+    const started = performance.now();
     const sandbox = await createSandbox(request.skill, GEMINI_SKILLS_DIR);
     try {
       // Workspace settings disable the user's own skills by name (Gemini CLI's `skills.disabled`).
@@ -190,7 +190,7 @@ export class GeminiRunner implements AgentRunner {
         agent: "gemini",
         command: this.command,
         timeoutMs: request.timeoutMs,
-        durationMs: Date.now() - started,
+        durationMs: Math.round(performance.now() - started),
       });
     } finally {
       await sandbox.dispose();

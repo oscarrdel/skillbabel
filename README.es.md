@@ -6,7 +6,7 @@ Los agentes deciden si activan una [Agent Skill](https://agentskills.io) leyendo
 
 skillbabel mide la activación de una skill **por idioma** y la resume en un número: el **Babel Score**.
 
-> Estado: en desarrollo. La medición, la corrección, el badge y la GitHub Action funcionan con Claude Code. Más agentes vienen después.
+> Estado: en desarrollo. Todo funciona con Claude Code; el soporte para Codex CLI y Gemini CLI es experimental.
 
 [Read in English](README.md)
 
@@ -66,11 +66,12 @@ Corre cada prompt contra el agente y detecta si la skill se activó. Antes de em
 
 | Opción | Descripción |
 |---|---|
+| `--agent <agente>` | `claude` (por defecto), `codex`, `gemini`, o `all` para comparar lado a lado todos los agentes instalados. Ver [Agentes](#agentes) |
 | `--langs <códigos>` | Prueba solo estos idiomas |
 | `--trials <n>` | Repite cada prompt n veces (por defecto 1). La activación no es determinista; más repeticiones dan números más estables |
 | `--concurrency <n>` | Sesiones en paralelo (por defecto 4) |
 | `--timeout <segundos>` | Tiempo máximo por corrida (por defecto 90) |
-| `--model <modelo>` | Modelo que usa el agente (por defecto, el del agente) |
+| `--model <modelo>` | Modelo que usa el agente (por defecto, el del agente). Con varios agentes, elige uno por agente: `--model claude=haiku,codex=gpt-5-mini` |
 | `-y, --yes` | Salta la confirmación |
 | `--json` | Imprime el reporte completo como JSON en stdout |
 | `--markdown <archivo>` | Escribe además un reporte en Markdown |
@@ -78,7 +79,7 @@ Corre cada prompt contra el agente y detecta si la skill se activó. Antes de em
 | `--min-activation <porcentaje>` | Sale con código 1 si algún idioma se activa en menos de ese porcentaje de sus prompts positivos |
 | `-v, --verbose` | Lista cada prompt que salió mal |
 
-El resultado completo de la última corrida también se guarda en `.skillbabel/last-run.json`. skillbabel agrega un `.skillbabel/.gitignore` para que ese archivo (y la propuesta de `fix`) queden fuera de git.
+El resultado completo de la última corrida también se guarda en `.skillbabel/last-run.json` (`last-run-all.json` con `--agent all`). skillbabel agrega un `.skillbabel/.gitignore` para que esos archivos (y la propuesta de `fix`) queden fuera de git.
 
 Códigos de salida: `0` éxito, `1` por debajo de `--min-score` o `--min-activation`, `2` error de uso o de configuración.
 
@@ -212,6 +213,42 @@ claude -p --output-format stream-json --verbose --no-session-persistence
 - La configuración administrada por tu organización (políticas enterprise) sigue aplicando.
 - Bloquear la ejecución de comandos cambia un poco el comportamiento. Por ejemplo, un modelo puede intentar correr `git diff` primero, fallar y responder sin consultar la skill. Los modelos más chicos lo hacen más seguido. Usa `--trials` para promediarlo.
 - Claude Code busca archivos `CLAUDE.md` en las carpetas superiores del directorio de trabajo. El sandbox vive en la carpeta temporal del sistema, así que un `CLAUDE.md` por encima de ella se cargaría.
+
+## Agentes
+
+| Agente | `--agent` | Estado | Carpeta de la skill en el sandbox | Señal de activación |
+|---|---|---|---|---|
+| Claude Code | `claude` | Estable | `.claude/skills/` | Llamada a la herramienta `Skill`, o lectura del `SKILL.md` |
+| Codex CLI | `codex` | Experimental | `.agents/skills/` | Un comando que lee el `SKILL.md`, o una respuesta que nombra la skill |
+| Gemini CLI | `gemini` | Experimental | `.gemini/skills/` | Llamada a la herramienta `activate_skill`, o lectura del `SKILL.md` |
+
+`--agent all` corre los mismos prompts contra cada agente instalado, se salta los que no están instalados o no tienen sesión iniciada, y muestra una columna por agente:
+
+```
+  Language            Claude Code   Codex CLI*
+  en English                 100%        100%
+  es Spanish                 100%        100%
+  ────────────────────────────────────────────
+  Babel Score                 100         100
+  False activations            0%          0%
+  Errors                     0/11        0/11
+```
+
+`fix` trabaja con un agente a la vez.
+
+### Codex CLI (experimental)
+
+- Corre `codex exec --json --ephemeral --skip-git-repo-check --ignore-user-config --sandbox read-only`, con el prompt por stdin. Inicia sesión antes con `codex login` (o define `CODEX_API_KEY`).
+- **Aislamiento.** Codex también carga skills de `~/.agents/skills`, de carpetas de administración y de plugins. Antes de la primera corrida, skillbabel lee la lista de skills que Codex le mostraría al modelo (`codex debug prompt-input`, que no llama al modelo) y deshabilita cada skill de usuario, de administración y de plugins por la ruta exacta de su `SKILL.md`. Las skills de sistema que trae Codex se quedan, igual que las built-in de Claude Code. Deshabilitar por ruta conserva tu skill del sandbox aunque también tengas una copia global con el mismo nombre.
+- **Detección.** Codex lista las skills con la ruta de su `SKILL.md` y el modelo abre el archivo con un comando de shell, así que un comando que lee `<skill>/SKILL.md` cuenta como activación. Las instrucciones de Codex también le piden al modelo anunciar una skill la primera vez que la usa, así que una respuesta que nombra la skill también cuenta. En Windows, el sandbox de solo lectura de Codex bloquea todos los comandos, así que el anuncio es la única señal visible. Esa parte es heurística, y por eso Codex está marcado como experimental.
+- Cada sesión de Codex envía unos 70.000 tokens de entrada (la mayoría desde caché), así que las corridas son más lentas y pesadas que las de Claude Code. En un plan de ChatGPT cuentan para tus límites de uso de Codex; cuando llegas al límite, skillbabel detiene ese agente.
+
+### Gemini CLI (experimental)
+
+- Corre `gemini --output-format stream-json --approval-mode plan --skip-trust --extensions none`, con el prompt por stdin. El modo plan es el modo de solo lectura de Gemini CLI; `--skip-trust` hace falta porque Gemini CLI solo carga skills del workspace en carpetas de confianza.
+- **Aislamiento.** Tus propias skills de `~/.gemini/skills` y `~/.agents/skills` se deshabilitan por nombre con el `.gemini/settings.json` del sandbox (`skills.disabled`). Las extensiones se desactivan.
+- **Detección.** Una llamada a la herramienta `activate_skill` con el nombre de la skill (los nombres de los campos salen del código fuente de Gemini CLI), o un `read_file` de su `SKILL.md`.
+- Necesita `GEMINI_API_KEY` (o una sesión de Google guardada). Este runner se construyó a partir de la ayuda, el código fuente y la documentación de Gemini CLI, y se probó contra un agente falso que habla su formato de eventos, pero todavía no contra corridas reales. Ten en cuenta que Google reemplazó Gemini CLI por Antigravity CLI para usuarios gratuitos y de Google One en junio de 2026.
 
 ## Preguntas frecuentes
 

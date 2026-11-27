@@ -197,7 +197,7 @@ export class ClaudeRunner implements AgentRunner {
   }
 
   async run(request: RunRequest): Promise<RunResult> {
-    const started = Date.now();
+    const started = performance.now();
     const sandbox = await createSandbox(request.skill, CLAUDE_SKILLS_DIR);
     try {
       const detector = new ClaudeStreamDetector(request.skill.name);
@@ -216,7 +216,7 @@ export class ClaudeRunner implements AgentRunner {
         agent: "claude",
         command: "claude",
         timeoutMs: request.timeoutMs,
-        durationMs: Date.now() - started,
+        durationMs: Math.round(performance.now() - started),
       });
     } finally {
       await sandbox.dispose();

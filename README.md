@@ -6,7 +6,7 @@ Agents decide whether to activate an [Agent Skill](https://agentskills.io) by re
 
 skillbabel measures skill activation **per language** and gives you one number for it: the **Babel Score**.
 
-> Status: early development. Measuring, fixing, the badge and the GitHub Action work with Claude Code. More agents are coming.
+> Status: early development. Everything works with Claude Code; support for Codex CLI and Gemini CLI is experimental.
 
 [Leer en español](README.es.md)
 

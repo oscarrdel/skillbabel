@@ -120,6 +120,7 @@ export async function runReport(
   const model = modelFor(options.model, runner.id);
   const total = countRuns(cases, options.trials);
   const startedAt = new Date();
+  const clock = performance.now();
   const progress = createProgress();
   let activated = 0;
   let errors = 0;
@@ -163,7 +164,7 @@ export async function runReport(
       experimental: runner.experimental ?? false,
     },
     startedAt: startedAt.toISOString(),
-    durationMs: Date.now() - startedAt.getTime(),
+    durationMs: Math.round(performance.now() - clock),
     trials: options.trials,
     summary: summarize(results, langOrder),
     cases: toReportCases(results),

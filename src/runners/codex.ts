@@ -264,7 +264,7 @@ export class CodexRunner implements AgentRunner {
   }
 
   async run(request: RunRequest): Promise<RunResult> {
-    const started = Date.now();
+    const started = performance.now();
     const sandbox = await createSandbox(request.skill, CODEX_SKILLS_DIR);
     try {
       this.isolation ??= this.discover(sandbox.root, request.skill.name);
@@ -273,7 +273,7 @@ export class CodexRunner implements AgentRunner {
         return {
           activated: false,
           otherSkills: [],
-          durationMs: Date.now() - started,
+          durationMs: Math.round(performance.now() - started),
           fatal: true,
           error: `Codex did not load the skill "${request.skill.name}" from .agents/skills. Check its SKILL.md frontmatter.`,
         };
@@ -300,7 +300,7 @@ export class CodexRunner implements AgentRunner {
         agent: "codex",
         command: this.command,
         timeoutMs: request.timeoutMs,
-        durationMs: Date.now() - started,
+        durationMs: Math.round(performance.now() - started),
       });
     } finally {
       await sandbox.dispose();
