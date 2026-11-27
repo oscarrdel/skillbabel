@@ -22,6 +22,7 @@ import { execa } from "execa";
 import pc from "picocolors";
 import { initCommand } from "../src/commands/init.js";
 import { loadRunContext, type RunOptions, runReport } from "../src/commands/run.js";
+import { joinSplitLangs } from "../src/langs.js";
 import {
   type LeaderboardEntry,
   type LeaderboardRow,
@@ -193,7 +194,7 @@ const program = new Command()
   });
 
 try {
-  await program.parseAsync(process.argv);
+  await program.parseAsync(joinSplitLangs(process.argv));
 } catch (error) {
   log.error(errorMessage(error));
   if (error instanceof UserError && error.hint) log.info(pc.dim(error.hint));

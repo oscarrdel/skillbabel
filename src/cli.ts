@@ -5,7 +5,7 @@ import { badgeCommand } from "./commands/badge.js";
 import { fixCommand, MAX_FIX_ATTEMPTS } from "./commands/fix.js";
 import { initCommand } from "./commands/init.js";
 import { testCommand } from "./commands/test.js";
-import { DEFAULT_LANGS } from "./langs.js";
+import { DEFAULT_LANGS, joinSplitLangs } from "./langs.js";
 import { ALL_AGENTS, RUNNERS } from "./runners/index.js";
 import { cleanupSandboxesSync } from "./sandbox.js";
 import { intOption, log } from "./util/cli.js";
@@ -114,7 +114,7 @@ process.once("SIGINT", () => {
 });
 
 try {
-  await program.parseAsync(process.argv);
+  await program.parseAsync(joinSplitLangs(process.argv));
 } catch (error) {
   if (error instanceof CommanderError) {
     // Commander already printed the message (or the help/version text).

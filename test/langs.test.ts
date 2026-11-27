@@ -1,5 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LANGS, LANGUAGES, languageName, parseLangList } from "../src/langs.js";
+import {
+  DEFAULT_LANGS,
+  joinSplitLangs,
+  LANGUAGES,
+  languageName,
+  parseLangList,
+} from "../src/langs.js";
+
+describe("joinSplitLangs", () => {
+  it("rejoins the codes PowerShell splits off an unquoted --langs en,es,ja", () => {
+    expect(joinSplitLangs(["test", "skill", "--langs", "en", "es", "JA", "--yes"])).toEqual([
+      "test",
+      "skill",
+      "--langs",
+      "en,es,JA",
+      "--yes",
+    ]);
+    expect(joinSplitLangs(["test", "--langs", "en", "es", "./skill"])).toEqual([
+      "test",
+      "--langs",
+      "en,es",
+      "./skill",
+    ]);
+  });
+
+  it("leaves arguments alone when nothing was split", () => {
+    const args = ["test", "skill", "--langs", "en,es", "--model", "haiku"];
+    expect(joinSplitLangs(args)).toEqual(args);
+    expect(joinSplitLangs(["test", "--langs"])).toEqual(["test", "--langs"]);
+  });
+});
 
 describe("languages", () => {
   it("has every default language in the registry", () => {

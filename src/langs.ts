@@ -86,6 +86,33 @@ export function languageName(code: string): string {
   return LANGUAGES[code]?.name ?? code;
 }
 
+/**
+ * PowerShell passes an unquoted `--langs en,es,ja` to native programs as three arguments:
+ * `--langs en es ja`. This joins the known language codes that follow the value of `--langs`
+ * back into it, so the command means what was typed in every shell.
+ */
+export function joinSplitLangs(args: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] as string;
+    out.push(arg);
+    const next = args[i + 1];
+    if (arg !== "--langs" || next === undefined) continue;
+    let value = next;
+    i++;
+    for (
+      let code = args[i + 1];
+      code !== undefined && Object.hasOwn(LANGUAGES, code.toLowerCase());
+      code = args[i + 1]
+    ) {
+      value += `,${code}`;
+      i++;
+    }
+    out.push(value);
+  }
+  return out;
+}
+
 /** Parses "es,zh, ja" into ["es","zh","ja"], validating codes and removing duplicates. */
 export function parseLangList(input: string): string[] {
   const codes = input
