@@ -216,7 +216,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: OWNER/skillbabel@v1   # reemplaza OWNER por el dueño del repositorio
+      - uses: oscarrdel/skillbabel@v1
         with:
           skill-dir: skills/commit-helper
           langs: en,es,zh,ja

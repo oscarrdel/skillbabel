@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Measure whether an Agent Skill (SKILL.md) activates when users write in other languages, and fix its description so it does.",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oscarrdel/skillbabel.git"
+  },
+  "homepage": "https://github.com/oscarrdel/skillbabel#readme",
+  "bugs": {
+    "url": "https://github.com/oscarrdel/skillbabel/issues"
+  },
   "bin": {
     "skillbabel": "dist/cli.js"
   },
